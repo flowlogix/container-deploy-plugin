@@ -63,6 +63,10 @@ abstract class CommonDevMojo extends AbstractMojo {
      * Artifact ID of Maven Dependency Plugin.
      */
     public static final String MAVEN_DEPENDENCY_PLUGIN = "maven-dependency-plugin";
+    private static final String ORG_CODEHAUS_MOJO = "org.codehaus.mojo";
+    private static final String BUILD_HELPER_PLUGIN = "build-helper-maven-plugin";
+    private static final String RESOLVE_MOCKITO_AGENT = "resolve-mockito-agent";
+    private static final String MOCKITO_AGENT_PROPERTY = "mockito.agent";
 
     @Inject
     MavenProject project;
@@ -261,17 +265,26 @@ abstract class CommonDevMojo extends AbstractMojo {
                 "maven-compiler-plugin", "testCompile", null,
                 project, session, pluginManager, config -> { })) {
             resetSurefireContext();
-            return withDependencyProperties(() -> callGenericMojo(ORG_APACHE_MAVEN_PLUGINS,
-                    "maven-surefire-plugin", "test", null,
-                    project, session, pluginManager, config -> { }));
+            return callTestMojo();
         }
         return false;
     }
 
-    private <T> T withDependencyProperties(Supplier<T> action) {
+    /**
+     * Runs a test mojo (surefire / failsafe) with the properties its {@code argLine} expects,
+     * which are normally set by the lifecycle phases that dev mode does not run.
+     */
+    private boolean callTestMojo() {
+        return withTestProperties(() -> callGenericMojo(ORG_APACHE_MAVEN_PLUGINS,
+                "maven-surefire-plugin", "test", null, project, session, pluginManager, config -> { }));
+    }
+
+    private <T> T withTestProperties(Supplier<T> action) {
         var props = project.getProperties();
         var saved = new HashMap<String, String>();
         var added = new ArrayList<String>();
+        Optional.ofNullable(props.getProperty(MOCKITO_AGENT_PROPERTY)).ifPresentOrElse(
+                value -> saved.put(MOCKITO_AGENT_PROPERTY, value), () -> added.add(MOCKITO_AGENT_PROPERTY));
         project.getArtifacts().stream()
                 .filter(artifact -> artifact.getFile() != null)
                 .forEach(artifact -> {
@@ -285,10 +298,25 @@ abstract class CommonDevMojo extends AbstractMojo {
                     props.setProperty(key, artifact.getFile().getAbsolutePath());
                 });
         try {
+            resolveMockitoAgent();
             return action.get();
         } finally {
             added.forEach(props::remove);
             saved.forEach(props::setProperty);
+        }
+    }
+
+    /**
+     * base-pom's surefire {@code argLine} references {@code @{mockito.agent}}, which is computed
+     * by the build-helper {@code resolve-mockito-agent} execution in the {@code generate-sources} phase.
+     * Dev mode does not run the lifecycle, so run that execution here, otherwise the unresolved
+     * {@code @{mockito.agent}} is passed to the JVM as an argument file and the tests fail to start.
+     */
+    private void resolveMockitoAgent() {
+        var buildHelper = project.getPlugin("%s:%s".formatted(ORG_CODEHAUS_MOJO, BUILD_HELPER_PLUGIN));
+        if (buildHelper != null && buildHelper.getExecutionsAsMap().containsKey(RESOLVE_MOCKITO_AGENT)) {
+            callGenericMojo(ORG_CODEHAUS_MOJO, BUILD_HELPER_PLUGIN, "regex-property",
+                    RESOLVE_MOCKITO_AGENT, project, session, pluginManager, config -> { });
         }
     }
 
