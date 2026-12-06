@@ -1,7 +1,9 @@
-= Jakarta EE Container Deploy Plugin
+= Container Deploy Plugin: No-Boilerplate Dev Mode for Jakarta EE
 
-Dev mode, and deploy utilities for Payara and GlassFish Server.
-Includes Live Reload functionality for Jakarta Faces applications.
+`server:dev` deploys to Payara or GlassFish, then recompiles, redeploys and reloads the browser as you change the code. +
+No server scripts or deployment configuration to write. Also includes deploy utilities. +
+Includes Live Reload for Jakarta Faces applications. +
+Part of Flow Logix: No-Boilerplate Java. Documentation: https://docs.flowlogix.com/why-flowlogix#section-dev-mode[docs.flowlogix.com^]
 
 == `dev` mode
 

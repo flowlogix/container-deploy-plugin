@@ -8,8 +8,7 @@
     <version>x-SNAPSHOT</version>
 
     <name>Jakarta EE Container Deploy Plugin Root</name>
-    <description>Dev mode, and deploy utilities for Payara and GlassFish Server
-    Includes Live Reload functionality for Jakarta Faces applications</description>
+    <description>No-boilerplate dev mode: server:dev deploys, recompiles, redeploys and live-reloads on Payara and GlassFish Server</description>
 
     <parent>
         <groupId>com.flowlogix</groupId>
