@@ -1,11 +1,10 @@
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.flowlogix.plugins</groupId>
     <artifactId>container-deploy-plugin-root</artifactId>
     <packaging>pom</packaging>
-    <version>x-SNAPSHOT</version>
+    <version>1.6</version>
 
     <name>Jakarta EE Container Deploy Plugin Root</name>
     <description>No-boilerplate dev mode: server:dev deploys, recompiles, redeploys and live-reloads on Payara, GlassFish, WildFly and Open Liberty</description>
@@ -66,4 +65,8 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+  <scm>
+    <tag>Version-1.6</tag>
+  </scm>
 </project>
