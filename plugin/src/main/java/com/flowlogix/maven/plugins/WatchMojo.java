@@ -23,16 +23,16 @@ import org.apache.maven.plugins.annotations.ResolutionScope;
 
 /**
  * Goal which reloads the application on the server.
- * Works for both Payara and GlassFish servers.
+ * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "watch", requiresProject = false, threadSafe = true,
         requiresDependencyResolution = ResolutionScope.TEST,
         requiresDependencyCollection = ResolutionScope.COMPILE_PLUS_RUNTIME)
 public class WatchMojo extends DevModeMojo {
     @Override
-    public void execute() {
+    protected void run() {
         openBrowser = false;
         deploy = false;
-        super.execute();
+        super.run();
     }
 }

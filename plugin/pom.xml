@@ -7,7 +7,7 @@
     <version>x-SNAPSHOT</version>
 
     <name>Jakarta EE Container Deploy Plugin</name>
-    <description>No-boilerplate dev mode: server:dev deploys, recompiles, redeploys and live-reloads on Payara and GlassFish Server</description>
+    <description>No-boilerplate dev mode: server:dev deploys, recompiles, redeploys and live-reloads on Payara, GlassFish, WildFly and Open Liberty</description>
 
     <parent>
         <groupId>com.flowlogix.plugins</groupId>
@@ -30,6 +30,59 @@
             <groupId>org.eclipse.yasson</groupId>
             <artifactId>yasson</artifactId>
             <version>3.0.7</version>
+        </dependency>
+        <dependency>
+            <!-- WildFly management client, authenticates to a local server without credentials -->
+            <groupId>org.wildfly.core</groupId>
+            <artifactId>wildfly-controller-client</artifactId>
+            <version>34.0.1.Final</version>
+        </dependency>
+        <dependency>
+            <!-- WildFly deployment operations -->
+            <groupId>org.wildfly.plugins</groupId>
+            <artifactId>wildfly-plugin-tools</artifactId>
+            <version>2.2.1.Final</version>
+            <exclusions>
+                <!-- the management client is declared here, in a later version -->
+                <exclusion>
+                    <groupId>org.wildfly.core</groupId>
+                    <artifactId>wildfly-controller-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.wildfly.core</groupId>
+                    <artifactId>wildfly-protocol</artifactId>
+                </exclusion>
+                <!-- for provisioning servers, which is not done here -->
+                <exclusion>
+                    <groupId>org.jboss.galleon</groupId>
+                    <artifactId>galleon-api</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>dev.cyberstamp.maven.assembly.sbom</groupId>
+                    <artifactId>assembly-sbom-core</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.cyclonedx</groupId>
+                    <artifactId>cyclonedx-core-java</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <!-- waits for servers, which do not tell when they are done -->
+            <groupId>org.awaitility</groupId>
+            <artifactId>awaitility</artifactId>
+            <version>4.4.1</version>
+        </dependency>
+        <dependency>
+            <!-- trusts the self-signed certificate of an Open Liberty server on this machine -->
+            <groupId>io.github.hakky54</groupId>
+            <artifactId>sslcontext-kickstart</artifactId>
+            <version>9.1.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-text</artifactId>
+            <version>1.15.0</version>
         </dependency>
 
         <dependency>

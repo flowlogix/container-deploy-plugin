@@ -18,35 +18,37 @@
  */
 package com.flowlogix.maven.plugins;
 
-import com.flowlogix.maven.plugins.Deployer.AdminCommandResult;
+import com.flowlogix.maven.plugins.ServerConnector.ServerLocations;
 import lombok.SneakyThrows;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.codehaus.plexus.util.FileUtils;
 import java.io.IOException;
-import static com.flowlogix.maven.plugins.DevModeMojo.FLOWLOGIX_LIVERELOAD_HELPER_APP_NAME;
 
 /**
- * Goal which removes dependencies from lib/warlibs directory.
+ * Goal which removes dependencies from lib/warlibs directory, on servers that have one,
+ * and undeploys the application and the LiveReload helper.
  */
 @Mojo(name = "clean", requiresProject = false, threadSafe = true)
 public class CleanMojo extends CommonDevMojo {
-    @Parameter(property = "name")
+    @Parameter(property = "name", defaultValue = "${project.build.finalName}")
     String name;
 
     @Override
     @SneakyThrows(IOException.class)
-    public void execute() throws MojoFailureException {
-        AdminCommandResult locations = deployer.serverLocations();
+    protected void run() throws MojoFailureException {
+        ServerLocations locations = deployer.locations();
         if (locations == null) {
             throw new MojoFailureException("Error determining server locations, is the server running?");
         }
-        String destination = "%s/lib/warlibs".formatted(locations.properties().instanceRoot());
-        FileUtils.cleanDirectory(destination);
-        getLog().info("Removed dependencies from %s - restart may be required (mvn server:restart)".formatted(destination));
-        deployer.sendUndeployCommand(FLOWLOGIX_LIVERELOAD_HELPER_APP_NAME, deployer::printResponse);
-        if (deployer.sendUndeployCommand(name, deployer::printResponse) != Deployer.CommandResult.SUCCESS) {
+        String destination = locations.sharedLibraries();
+        if (destination != null) {
+            FileUtils.cleanDirectory(destination);
+            getLog().info("Removed dependencies from %s - restart may be required (mvn server:restart)".formatted(destination));
+        }
+        deployer.undeployLiveReloadHelper(deployer::printResponse);
+        if (deployer.undeploy(name, deployer::printResponse) != Deployer.CommandResult.SUCCESS) {
             throw new MojoFailureException("Undeployment failed, see log for details.");
         }
     }

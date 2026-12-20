@@ -18,12 +18,16 @@
  */
 package com.flowlogix.maven.plugins;
 
+import com.flowlogix.plugins.common.ServerFamily;
+import lombok.AccessLevel;
 import lombok.Getter;
+import org.apache.commons.lang3.StringUtils;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.model.PluginExecution;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.BuildPluginManager;
 import org.apache.maven.plugin.MojoExecutionException;
+import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugin.MojoExecution;
 import org.apache.maven.plugin.PluginDescriptorParsingException;
 import org.apache.maven.plugin.PluginNotFoundException;
@@ -34,13 +38,23 @@ import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
 import org.codehaus.plexus.util.xml.Xpp3Dom;
 import org.codehaus.plexus.component.configurator.expression.ExpressionEvaluationException;
+import org.eclipse.aether.RepositorySystem;
+import org.eclipse.aether.artifact.DefaultArtifact;
+import org.eclipse.aether.repository.RemoteRepository;
+import org.eclipse.aether.resolution.ArtifactRequest;
+import org.eclipse.aether.resolution.ArtifactResolutionException;
 import org.jspecify.annotations.Nullable;
 import javax.inject.Inject;
+import java.io.File;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import static org.twdata.maven.mojoexecutor.MojoExecutor.artifactId;
@@ -63,7 +77,17 @@ abstract class CommonDevMojo extends AbstractMojo {
      * Artifact ID of Maven Dependency Plugin.
      */
     public static final String MAVEN_DEPENDENCY_PLUGIN = "maven-dependency-plugin";
+    /**
+     * Group ID of the LiveReload helper application.
+     */
+    static final String LIVERELOAD_GROUP_ID = "com.flowlogix.plugins";
+    /**
+     * Artifact ID of the LiveReload helper application.
+     */
+    static final String LIVERELOAD_ARTIFACT_ID = "live-reload";
     private static final String ORG_CODEHAUS_MOJO = "org.codehaus.mojo";
+    private static final String EXEC_MAVEN_PLUGIN = "exec-maven-plugin";
+    private static final String START_EXECUTION = "start-domain";
     private static final String BUILD_HELPER_PLUGIN = "build-helper-maven-plugin";
     private static final String RESOLVE_MOCKITO_AGENT = "resolve-mockito-agent";
     private static final String MOCKITO_AGENT_PROPERTY = "mockito.agent";
@@ -77,20 +101,51 @@ abstract class CommonDevMojo extends AbstractMojo {
     @Inject
     BuildPluginManager pluginManager;
 
+    @Inject
+    RepositorySystem repositorySystem;
+
     @Parameter(defaultValue = "${mojoExecution}", readonly = true)
     MojoExecution mojoExecution;
 
     /**
-     * Administration URL to connect to the Server.
+     * Type of the server: wildfly or openliberty. Payara and GlassFish need none, and can be named as well.
      */
-    @Parameter(defaultValue = "http://localhost:4848", property = "server.adminUrl")
+    @Parameter(property = "server.type")
+    String serverType;
+
+    /**
+     * Administration URL to connect to the Server. Defaults to the one that the type of the server uses:
+     * http://localhost:4848 for Payara and GlassFish, http://localhost:9990 for WildFly,
+     * https://localhost:9443 for Open Liberty, which is its HTTPS port.
+     */
+    @Parameter(property = "server.adminUrl")
     String serverAminURL;
 
     /**
-     * HTTP port where the application is deployed.
+     * HTTP port where the application is deployed. Defaults to the one that the type of the server uses:
+     * 8080 for Payara, GlassFish and WildFly, 9080 for Open Liberty.
      */
-    @Parameter(defaultValue = "8080", property = "server.httpPort")
+    @Parameter(property = "server.httpPort")
     String serverHttpPort;
+
+    /**
+     * Administrator of the Open Liberty server, not used by other servers.
+     * The plugin adds this user to a server that it starts.
+     */
+    @Parameter(defaultValue = ServerFamily.ADMIN_USER, property = "server.adminUser")
+    String adminUser;
+
+    /**
+     * Password of the administrator of the Open Liberty server, not used by other servers.
+     */
+    @Parameter(defaultValue = ServerFamily.ADMIN_PASSWORD, property = "server.adminPassword")
+    String adminPassword;
+
+    /**
+     * Seconds to wait for the server, or for an application on Open Liberty, to start.
+     */
+    @Parameter(defaultValue = "120", property = "server.startTimeout")
+    int startTimeout;
 
     /**
      * Force deployment even if the server says the application is already deployed.
@@ -116,8 +171,24 @@ abstract class CommonDevMojo extends AbstractMojo {
     @Parameter(defaultValue = "false", property = "server.keepstate")
     boolean keepstate;
 
+    /**
+     * Skips the goal, for use in an execution that is bound to the build lifecycle.
+     */
+    @Parameter(defaultValue = "false")
+    boolean skip;
+
     final Deployer deployer = new Deployer(this);
     final Watcher watcher = new Watcher(this);
+
+    @Getter(value = AccessLevel.PACKAGE, lazy = true)
+    private final ServerType type = ServerType.of(serverType);
+    @Getter(value = AccessLevel.PACKAGE, lazy = true)
+    private final ServerConnector connector = getType().getConnectorFactory().apply(this);
+    @Getter(value = AccessLevel.PACKAGE, lazy = true)
+    private final String adminURL = StringUtils.defaultIfBlank(serverAminURL, getType().family().adminUrl());
+    @Getter(value = AccessLevel.PACKAGE, lazy = true)
+    private final String httpPort = StringUtils.defaultIfBlank(serverHttpPort,
+            String.valueOf(getType().family().getHttpPort()));
 
     @Getter(lazy = true)
     private final Path explodedWarDir = Paths.get(project.getBuild().getDirectory(), project.getBuild().getFinalName());
@@ -239,13 +310,95 @@ abstract class CommonDevMojo extends AbstractMojo {
                 });
     }
 
+    @Override
+    public final void execute() throws MojoExecutionException, MojoFailureException {
+        if (skip) {
+            getLog().info("Skipping " + mojoExecution.getGoal());
+        } else {
+            run();
+        }
+    }
+
+    /**
+     * What the goal does, unless it is skipped.
+     */
+    protected abstract void run() throws MojoExecutionException, MojoFailureException;
+
+    /**
+     * Starts the server the way the project is configured to, then waits until it is ready,
+     * because not every server has a start command that does.
+     */
     boolean startAppServer() {
-        if (!deployer.pingServer()) {
-            return callGenericMojo("org.codehaus.mojo", "exec-maven-plugin", "exec",
-                    "start-domain", project, session, pluginManager, this::addSkipConfiguration);
+        if (!deployer.ping()) {
+            if (callGenericMojo(ORG_CODEHAUS_MOJO, EXEC_MAVEN_PLUGIN, "exec",
+                    START_EXECUTION, project, session, pluginManager, this::addSkipConfiguration)
+                    && awaitServer()) {
+                getConnector().serverStarted();
+                return true;
+            }
+            return false;
         }
         getLog().info("Server already running");
         return false;
+    }
+
+    /**
+     * Executable that the project starts the server with.
+     *
+     * @return {@code null} when the project does not say how to start the server
+     */
+    @Nullable String startExecutable() {
+        return startConfiguration().map(config -> config.getChild("executable")).map(Xpp3Dom::getValue).orElse(null);
+    }
+
+    List<String> startArguments() {
+        return startConfiguration().map(config -> config.getChild("arguments")).stream()
+                .flatMap(arguments -> Stream.of(arguments.getChildren())).map(Xpp3Dom::getValue).toList();
+    }
+
+    private Optional<Xpp3Dom> startConfiguration() {
+        return Optional.ofNullable(project.getPlugin("%s:%s".formatted(ORG_CODEHAUS_MOJO, EXEC_MAVEN_PLUGIN)))
+                .map(plugin -> plugin.getExecutionsAsMap().get(START_EXECUTION))
+                .map(execution -> (Xpp3Dom) execution.getConfiguration());
+    }
+
+    boolean stopAppServer() {
+        return callGenericMojo(ORG_CODEHAUS_MOJO, EXEC_MAVEN_PLUGIN, "exec",
+                "stop-domain", project, session, pluginManager, this::addSkipConfiguration);
+    }
+
+    Duration getStartTimeout() {
+        return Duration.ofSeconds(startTimeout);
+    }
+
+    private boolean awaitServer() {
+        boolean started = ServerConnector.await(getStartTimeout(), deployer::ping);
+        if (!started) {
+            getLog().error("%s did not start in %d seconds".formatted(getType().displayName(), startTimeout));
+        }
+        return started;
+    }
+
+    /**
+     * Resolves the LiveReload helper application, for servers that cannot download it themselves.
+     *
+     * @param additionalRepositories URLs of repositories to look in besides those of the project
+     */
+    Path resolveLiveReloadHelper(String version, List<String> additionalRepositories)
+            throws ArtifactResolutionException {
+        // mirrors, proxies and credentials of the settings apply to the additional repositories too
+        var repositories = Stream.concat(project.getRemoteProjectRepositories().stream(),
+                repositorySystem.newResolutionRepositories(session.getRepositorySession(),
+                        IntStream.range(0, additionalRepositories.size()).mapToObj(index -> new RemoteRepository.Builder(
+                                "livereload-helper-%d".formatted(index), "default", additionalRepositories.get(index))
+                                .build()).toList()).stream())
+                .toList();
+        // getPath() replaces getFile() from Maven 3.10 on, and Maven 3.9 does not have it
+        @SuppressWarnings("deprecation")
+        File helper = repositorySystem.resolveArtifact(session.getRepositorySession(), new ArtifactRequest(
+                new DefaultArtifact(LIVERELOAD_GROUP_ID, LIVERELOAD_ARTIFACT_ID, "war", version),
+                repositories, null)).getArtifact().getFile();
+        return helper.toPath();
     }
 
     boolean compileSources() {
@@ -336,7 +489,7 @@ abstract class CommonDevMojo extends AbstractMojo {
     }
 
     private String computeBaseURL() {
-        return serverAminURL.replaceFirst(":\\d+$", ":" + serverHttpPort);
+        return getType().baseURL(getAdminURL(), getHttpPort());
     }
 
     private String computeApplicationURL() {

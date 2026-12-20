@@ -26,16 +26,17 @@ import org.apache.maven.plugins.annotations.ResolutionScope;
 
 /**
  * Goal which reloads the application on the server.
- * Works for both Payara and GlassFish servers.
+ * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "reload", requiresProject = false, threadSafe = true,
         requiresDependencyResolution = ResolutionScope.COMPILE_PLUS_RUNTIME,
         requiresDependencyCollection = ResolutionScope.COMPILE_PLUS_RUNTIME)
 public class ReloadMojo extends CommonDevMojo {
     @Override
-    public void execute() throws MojoFailureException {
+    protected void run() throws MojoFailureException {
         getLog().info("Application URL at " + getAppURL());
-        boolean isDeployError = deployer.sendDisableCommand(deployer::printResponse) != CommandResult.SUCCESS;
+        boolean isDeployError = deployer.disable(project.getBuild().getFinalName(), deployer::printResponse)
+                != CommandResult.SUCCESS;
         boolean compilationSucceeded = false;
         String failureMessage = null;
         if (isDeployError) {
@@ -44,7 +45,7 @@ public class ReloadMojo extends CommonDevMojo {
             getLog().info("Packaging application for deployment...");
             compilationSucceeded = compileSources();
             isDeployError = !explodedWar();
-            if (deployer.sendEnableCommand(deployer::printResponse) != CommandResult.SUCCESS) {
+            if (deployer.enable(project.getBuild().getFinalName(), deployer::printResponse) != CommandResult.SUCCESS) {
                 isDeployError = true;
                 failureMessage = "Application enable failed, see log for details.";
             }

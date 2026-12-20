@@ -54,7 +54,7 @@ import static org.twdata.maven.mojoexecutor.MojoExecutor.element;
 class CommonDevMojoTest {
     private final CommonDevMojo mojo = new CommonDevMojo() {
         @Override
-        public void execute() {
+        protected void run() {
         }
     };
     @Mock

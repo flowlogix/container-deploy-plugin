@@ -26,23 +26,23 @@ import org.apache.maven.plugins.annotations.ResolutionScope;
 
 /**
  * Goal which deploys application to the server.
- * Works for both Payara and GlassFish servers.
+ * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "deploy", requiresProject = false, threadSafe = true,
         requiresDependencyResolution = ResolutionScope.COMPILE_PLUS_RUNTIME,
         requiresDependencyCollection = ResolutionScope.COMPILE_PLUS_RUNTIME)
 public class DeployMojo extends CommonDevMojo {
-    @Parameter(property = "name")
+    @Parameter(property = "name", defaultValue = "${project.build.finalName}")
     String name;
 
     @Override
-    public void execute() throws MojoFailureException {
+    protected void run() throws MojoFailureException {
         getLog().info("Packaging application for deployment...");
         compileSources();
         explodedWar();
         getLog().info("Application URL at " + getAppURL());
         getLog().info("Deploying application...");
-        if (deployer.sendDeployCommand(deployer::printResponse, name, null) != CommandResult.SUCCESS) {
+        if (deployer.deploy(name, getExplodedWarDir(), null, deployer::printResponse) != CommandResult.SUCCESS) {
             throw new MojoFailureException("Deployment failed, see log for details.");
         }
         getLog().info("Application deployed.");

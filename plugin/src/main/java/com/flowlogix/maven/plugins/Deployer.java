@@ -20,180 +20,39 @@ package com.flowlogix.maven.plugins;
 
 import com.flowlogix.plugins.common.ReloadStatus;
 import com.flowlogix.plugins.common.LiveReloadProtocol;
-import jakarta.json.Json;
-import jakarta.json.JsonObject;
-import jakarta.json.JsonReader;
-import jakarta.json.bind.JsonbBuilder;
-import jakarta.json.bind.annotation.JsonbProperty;
 import lombok.NonNull;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.experimental.Delegate;
 import java.io.IOException;
-import java.io.StringReader;
 import java.net.ConnectException;
 import java.net.URI;
-import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Paths;
-import java.util.Map;
-import java.util.Objects;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
- * Common code for deploy, undeploy, enable and disable server commands.
+ * Commands of the {@link ServerConnector} of the configured server type,
+ * together with what is the same for all servers: reloading the browser and reporting what failed.
  */
 @RequiredArgsConstructor
 class Deployer {
-    /**
-     *  Key for default parameter, which is the file to be deployed, enabled, disabled or undeployed.
-     */
-    static final String DEFAULT = "DEFAULT";
     enum CommandResult {
         NO_CONNECTION, NOT_DELIVERED, ERROR, SUCCESS
     }
 
     record CommandResponse(int statusCode, String body) { }
 
-    public record AdminCommandResult(
-            String message,
-            String command,
-            String exit_code,
-            ServerLocationProperties properties
-    ) {
-        public record ServerLocationProperties(
-                @JsonbProperty("Restart-Required") String restartRequired,
-                @JsonbProperty("Instance-Root") String instanceRoot,
-                @JsonbProperty("Base-Root") String baseRoot,
-                @JsonbProperty("Uptime") String uptime,
-                @JsonbProperty("Domain-Root") String domainRoot,
-                @JsonbProperty("Pid") String pid,
-                @JsonbProperty("Config-Dir") String configDir
-        ) { }
-    }
-
     @Delegate
     private final CommonDevMojo mojo;
 
-    CommandResult sendDisableCommand(@NonNull BiConsumer<String, CommandResponse> responseCallback) {
-        getLog().debug("Sending disable command");
-        return sendCommand("disable", Map.of(DEFAULT, mojo.project.getBuild().getFinalName()), responseCallback);
-    }
-
-    CommandResult sendEnableCommand(@NonNull BiConsumer<String, CommandResponse> responseCallback) {
-        getLog().debug("Sending enable command");
-        return sendCommand("enable", Map.of(DEFAULT, mojo.project.getBuild().getFinalName()), responseCallback);
-    }
-
-    CommandResult sendDeployCommand(@NonNull BiConsumer<String, CommandResponse> responseCallback,
-                                    String name, Integer cacheTTL) {
-        getLog().info("Sending deploy command");
-        String properties = Stream.of("warlibs=%s".formatted(String.valueOf(mojo.warlibs)),
-                        cacheTTL != null ? "cacheTTL=%d".formatted(cacheTTL) : null)
-                .filter(Objects::nonNull)
-                .collect(Collectors.joining(":"));
-        String applicationName = name != null ? name : mojo.project.getBuild().getFinalName();
-        return sendCommand("deploy", Map.of(
-                "name", applicationName,
-                "contextroot", applicationName,
-                "availabilityenabled", String.valueOf(mojo.availabilityenabled),
-                "keepstate", String.valueOf(mojo.keepstate),
-                "force", String.valueOf(mojo.force),
-                "properties", properties,
-                DEFAULT, Paths.get(mojo.project.getBuild().getDirectory(),
-                        mojo.project.getBuild().getFinalName()).toString()
-        ), responseCallback);
-    }
-
-    CommandResult sendUndeployCommand(String name, @NonNull BiConsumer<String, CommandResponse> responseCallback) {
-        getLog().info("Sending undeploy command");
-        return sendCommand("undeploy", Map.of(DEFAULT, name == null
-                ? mojo.project.getBuild().getFinalName() : name), responseCallback);
-    }
-
-    public boolean pingServer() {
-        return sendCommand("ping", Map.of(), (a, b) -> { }) != CommandResult.NO_CONNECTION;
-    }
-
-    AdminCommandResult serverLocations() {
-        AtomicReference<AdminCommandResult> serverLocations = new AtomicReference<>();
-        return switch (sendCommand("__locations", Map.of(),
-                (command, response) -> adminCommandResponse(command, response, serverLocations))) {
-            case NO_CONNECTION, NOT_DELIVERED, ERROR -> null;
-            case SUCCESS -> serverLocations.get();
-        };
-    }
-
-    @SuppressWarnings("checkstyle:MagicNumber")
-    private void adminCommandResponse(String command, CommandResponse response,
-                                      AtomicReference<AdminCommandResult> serverLocations) {
-        if (response.statusCode() != 200) {
-            printResponse(command, response);
-            return;
-        }
-
-        String body = response.body();
-        int dataIndex = body.lastIndexOf("data:");
-        if (dataIndex != -1) {
-            body = body.substring(dataIndex + 5).trim();
-        }
-        try (var jsonb = JsonbBuilder.create();
-             JsonReader reader = Json.createReader(new StringReader(body))) {
-            JsonObject actionReport = reader.readObject().getJsonObject("action-report");
-            if (actionReport != null) {
-                serverLocations.set(jsonb.fromJson(jsonb.toJson(actionReport), AdminCommandResult.class));
-            } else {
-                serverLocations.set(jsonb.fromJson(response.body(), AdminCommandResult.class));
-            }
-        } catch (Exception e) {
-            getLog().error("Failed to parse server locations response: %s - %s"
-                    .formatted(e.getMessage(), response.body()));
-        }
-    }
-
-    @SuppressWarnings("checkstyle:MagicNumber")
-    @SneakyThrows(InterruptedException.class)
-    CommandResult sendCommand(String command, Map<String, String> parameters,
-                                      @NonNull BiConsumer<String, CommandResponse> responseCallback) {
-        getLog().debug("Parameters: " + parameters);
-        HttpResponse<String> response;
-        try {
-            HttpClient client = HttpClient.newHttpClient();
-            String formData = parameters.entrySet().stream()
-                    .map(e -> URLEncoder.encode(e.getKey(), StandardCharsets.UTF_8) + "="
-                            + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8))
-                    .collect(Collectors.joining("&"));
-            HttpRequest request = HttpRequest.newBuilder()
-                    .uri(URI.create("%s/command/%s".formatted(mojo.serverAminURL, command)))
-                    .header("Content-Type", "application/x-www-form-urlencoded")
-                    .header("X-requested-by", "cli")
-                    .POST(HttpRequest.BodyPublishers.ofString(formData))
-                    .build();
-
-            response = client.send(request, HttpResponse.BodyHandlers.ofString());
-        } catch (IOException e) {
-            responseCallback.accept(command, new CommandResponse(0, e.getMessage()));
-            return e instanceof ConnectException ? CommandResult.NO_CONNECTION : CommandResult.ERROR;
-        }
-
-        CommandResult result = response.statusCode() == 200 ? CommandResult.SUCCESS : CommandResult.ERROR;
-        if (result == CommandResult.SUCCESS) {
-            var commandResponse = new AtomicReference<AdminCommandResult>();
-            adminCommandResponse(command, new CommandResponse(response.statusCode(), response.body()), commandResponse);
-            if (!CommandResult.SUCCESS.name().equals(commandResponse.get().exit_code())) {
-                responseCallback.accept(commandResponse.get().command(), new CommandResponse(
-                        -1, commandResponse.get().message()));
-                return CommandResult.ERROR;
-            }
-        }
-        responseCallback.accept(command, new CommandResponse(response.statusCode(), response.body()));
-        return result;
+    /**
+     * The server of the configured type, which is not known before the mojo is configured.
+     */
+    @Delegate
+    private ServerConnector connector() {
+        return mojo.getConnector();
     }
 
     @SneakyThrows(InterruptedException.class)
@@ -249,7 +108,7 @@ class Deployer {
     void printResponse(String command, CommandResponse response) {
         if (response == null) {
             getLog().warn("Failed to connect to server at %s. Is it running?"
-                    .formatted(mojo.serverAminURL));
+                    .formatted(mojo.getAdminURL()));
             return;
         }
         if (response.statusCode() == 417) {

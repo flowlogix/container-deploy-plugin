@@ -32,7 +32,6 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -41,14 +40,13 @@ import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
-import static com.flowlogix.maven.plugins.Deployer.DEFAULT;
 import static com.flowlogix.plugins.common.LiveReloadProtocol.LIVE_RELOAD_HELPER_VERSION;
 import static java.util.function.Predicate.not;
 
 /**
  * Goal which deploys application in dev mode, opens browser and monitors
  * src/main for changes. On change, recompiles and redeploys code if needed,
- * Works for both Payara and GlassFish servers.
+ * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "dev", requiresProject = false, threadSafe = true,
         requiresDependencyResolution = ResolutionScope.TEST,
@@ -85,7 +83,7 @@ public class DevModeMojo extends CommonDevMojo {
     private Optional<Future<?>> testFailureNotification = Optional.empty();
 
     @Override
-    public void execute() {
+    protected void run() {
         if (project == null || project.getFile() == null) {
             getLog().warn("No Maven project found, skipping execution.");
             return;
@@ -108,18 +106,18 @@ public class DevModeMojo extends CommonDevMojo {
     }
 
     private void enableOrDeploy() {
-        var result = deployer.sendEnableCommand((a, b) -> { });
+        var result = deployer.enable(project.getBuild().getFinalName(), (a, b) -> { });
         if (result == CommandResult.NO_CONNECTION) {
             extractAppServer();
             startAppServer();
-            result = deployer.sendEnableCommand((a, b) -> { });
+            result = deployer.enable(project.getBuild().getFinalName(), (a, b) -> { });
         }
         if (result == CommandResult.ERROR) {
             if (!getExplodedWarDir().toFile().exists()) {
                 compileSources();
                 explodedWar();
             }
-            deployer.sendDeployCommand(deployer::printResponse, null, 0);
+            deployer.deploy(project.getBuild().getFinalName(), getExplodedWarDir(), 0, deployer::printResponse);
         }
 
         displayInfo();
@@ -144,16 +142,19 @@ public class DevModeMojo extends CommonDevMojo {
     }
 
     protected void displayInfo() {
-        if (deployer.serverLocations() == null) {
+        var locations = deployer.locations();
+        if (locations == null) {
             getLog().warn("Error determining server locations, is the server running?");
             return;
         }
         getLog().info("Application URL at " + getAppURL());
         if (openBrowser) {
-            getLog().info("App Server at %s".formatted(deployer.serverLocations().properties().baseRoot()));
-            getLog().info("Domain at %s".formatted(deployer.serverLocations().properties().instanceRoot()));
-            getLog().info("Logging at %s/logs/server.log".formatted(deployer.serverLocations().properties().instanceRoot()));
-            getLog().info("Deps (optional) at %s/lib/warlibs/".formatted(deployer.serverLocations().properties().instanceRoot()));
+            getLog().info("App Server at %s".formatted(locations.serverRoot()));
+            getLog().info("Domain at %s".formatted(locations.instanceRoot()));
+            getLog().info("Logging at %s".formatted(locations.logFile()));
+            if (locations.sharedLibraries() != null) {
+                getLog().info("Deps (optional) at %s/".formatted(locations.sharedLibraries()));
+            }
         }
     }
 
@@ -161,14 +162,8 @@ public class DevModeMojo extends CommonDevMojo {
         if (!deployer.pingWebsite("%s/%s%s".formatted(getBaseURL(),
                 LiveReloadProtocol.CONTEXT_ROOT, LiveReloadProtocol.PING_PATH))) {
             getLog().info("Deploying LiveReload helper application");
-            if (deployer.sendCommand("deploy-remote-archive", Map.of(
-                    "name", FLOWLOGIX_LIVERELOAD_HELPER_APP_NAME,
-                    "force", Boolean.TRUE.toString(),
-                    "contextroot", LiveReloadProtocol.CONTEXT_ROOT,
-                    "additionalRepositories", String.join(",", additionalRepositories),
-                    DEFAULT, "%s:%s:%s"
-                            .formatted("com.flowlogix.plugins", "live-reload",
-                                    livereloadHelperVersion)), deployer::printResponse) == CommandResult.ERROR) {
+            if (deployer.deployLiveReloadHelper(livereloadHelperVersion, additionalRepositories,
+                    deployer::printResponse) == CommandResult.ERROR) {
                 getLog().warn("LiveReload helper deployment failed");
             }
         }
@@ -203,12 +198,12 @@ public class DevModeMojo extends CommonDevMojo {
     private boolean deploy(boolean codeChanged, boolean compilationSucceeded, boolean isDeployError) {
         if (codeChanged && compilationSucceeded) {
             getLog().info("Reloading " + project.getBuild().getFinalName());
-            if (deployer.sendDisableCommand(deployer::printResponse) != CommandResult.SUCCESS) {
+            if (deployer.disable(project.getBuild().getFinalName(), deployer::printResponse) != CommandResult.SUCCESS) {
                 getLog().info("Sending enable or deploy command ...");
             }
-            isDeployError = deployer.sendEnableCommand(deployer::printResponse) == CommandResult.ERROR;
-            isDeployError = isDeployError && deployer.sendDeployCommand(deployer::printResponse,
-                    null, 0) == CommandResult.ERROR;
+            isDeployError = deployer.enable(project.getBuild().getFinalName(), deployer::printResponse) == CommandResult.ERROR;
+            isDeployError = isDeployError && deployer.deploy(project.getBuild().getFinalName(),
+                    getExplodedWarDir(), 0, deployer::printResponse) == CommandResult.ERROR;
         }
         return isDeployError;
     }
