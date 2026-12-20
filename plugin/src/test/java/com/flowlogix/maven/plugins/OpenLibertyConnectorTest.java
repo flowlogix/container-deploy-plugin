@@ -44,9 +44,7 @@ class OpenLibertyConnectorTest {
     private static final String APPLICATION = "myapp";
     private static final String DROPIN = "myapp.war.xml";
 
-    /**
-     * Behaves the way the application manager of Liberty does when files are put into its drop-ins directory.
-     */
+    /// Behaves the way the application manager of Liberty does when files are put into its drop-ins directory.
     private final class FakeLiberty implements Management {
         private final Map<String, String> states = new ConcurrentHashMap<>();
         private final Map<String, String> dropins = new ConcurrentHashMap<>();

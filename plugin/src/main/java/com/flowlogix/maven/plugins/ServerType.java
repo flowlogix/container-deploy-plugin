@@ -27,55 +27,55 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.function.Function;
 
-/**
- * Application servers that the plugin can deploy to, with the defaults that differ between them.
- */
+/// Application servers that the plugin can deploy to, with the defaults that differ between them.
 @Getter(AccessLevel.PACKAGE)
 @RequiredArgsConstructor
 enum ServerType {
-    /**
-     * Payara and GlassFish, which are the same to the plugin, and need no server type.
-     */
+    /// Payara and GlassFish, which are the same to the plugin, and need no server type.
     GLASSFISH(ServerFamily.GLASSFISH, GlassFishConnector::new) {
         @Override
         String displayName() {
             return "Payara or GlassFish";
         }
     },
+    // a lambda, because a constructor reference loads the class, which needs dependencies that only WildFly projects have
     WILDFLY(ServerFamily.WILDFLY, WildFlyConnector::new),
     OPENLIBERTY(ServerFamily.OPENLIBERTY, OpenLibertyConnector::new) {
-        /**
-         * Liberty is managed through its HTTPS port, and applications are reached without encryption like on other servers.
-         */
+        /// Liberty is managed through its HTTPS port, and applications are reached without encryption like on other servers.
         @Override
         String baseURL(String adminURL, String httpPort) {
             return super.baseURL(adminURL, httpPort).replaceFirst("^https:", "http:");
         }
     };
 
-    /**
-     * What the {@code server.type} property names, with the defaults of a server in its default configuration.
-     */
+    /// What the `server.type` property names, with the defaults of a server in its default configuration.
     private final ServerFamily family;
     private final Function<CommonDevMojo, ServerConnector> connectorFactory;
 
-    /**
-     * Looks up a server type by the value of the {@code server.type} property.
-     *
-     * @throws IllegalArgumentException if the server type is not supported
-     */
+    /// Looks up a server type by the value of the `server.type` property.
+    ///
+    /// @throws IllegalArgumentException if the server type is not supported
     static ServerType of(@Nullable String name) {
         ServerFamily family = ServerFamily.of(name);
         return Arrays.stream(values()).filter(type -> type.family == family).findFirst().orElseThrow();
+    }
+
+    /// Creates what talks to the server. The dependencies that only one server needs are not part of the plugin,
+    /// so that projects for other servers do not download them, and are added to the plugin by the project.
+    ServerConnector connector(CommonDevMojo mojo) {
+        try {
+            return connectorFactory.apply(mojo);
+        } catch (NoClassDefFoundError e) {
+            throw new IllegalStateException("%s needs dependencies that the project adds to this plugin, see its README"
+                    .formatted(displayName()), e);
+        }
     }
 
     String displayName() {
         return name().toLowerCase(Locale.ROOT);
     }
 
-    /**
-     * URL that applications are under, which is on the host of the administration URL.
-     */
+    /// URL that applications are under, which is on the host of the administration URL.
     String baseURL(String adminURL, String httpPort) {
         return adminURL.replaceFirst(":\\d+$", ":" + httpPort);
     }

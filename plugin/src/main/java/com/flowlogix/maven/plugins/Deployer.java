@@ -32,10 +32,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.function.BiConsumer;
 
-/**
- * Commands of the {@link ServerConnector} of the configured server type,
- * together with what is the same for all servers: reloading the browser and reporting what failed.
- */
+/// Commands of the [ServerConnector] of the configured server type,
+/// together with what is the same for all servers: reloading the browser and reporting what failed.
 @RequiredArgsConstructor
 class Deployer {
     enum CommandResult {
@@ -47,9 +45,7 @@ class Deployer {
     @Delegate
     private final CommonDevMojo mojo;
 
-    /**
-     * The server of the configured type, which is not known before the mojo is configured.
-     */
+    /// The server of the configured type, which is not known before the mojo is configured.
     @Delegate
     private ServerConnector connector() {
         return mojo.getConnector();

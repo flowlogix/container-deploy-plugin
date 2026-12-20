@@ -44,13 +44,11 @@ import java.util.logging.Logger;
 import java.util.stream.Stream;
 import static com.flowlogix.maven.plugins.DevModeMojo.FLOWLOGIX_LIVERELOAD_HELPER_APP_NAME;
 
-/**
- * WildFly, through its management interface.
- * <p>
- * The native management protocol authenticates a client that runs on the same machine as the server
- * without a management user, which is what {@code jboss-cli} relies on too.
- * The exploded web application is deployed from where it is, as an unmanaged deployment.
- */
+/// WildFly, through its management interface.
+///
+/// The native management protocol authenticates a client that runs on the same machine as the server
+/// without a management user, which is what `jboss-cli` relies on too.
+/// The exploded web application is deployed from where it is, as an unmanaged deployment.
 @RequiredArgsConstructor
 class WildFlyConnector implements ServerConnector {
     // version banners of the management client are of no interest in the build log,
@@ -74,9 +72,7 @@ class WildFlyConnector implements ServerConnector {
         }
     }
 
-    /**
-     * WildFly is started in the background, so its start command says nothing about when it is ready.
-     */
+    /// WildFly is started in the background, so its start command says nothing about when it is ready.
     @Override
     public boolean awaitStart(Duration timeout) {
         return ServerConnector.await(timeout, this::ping);
@@ -172,9 +168,7 @@ class WildFlyConnector implements ServerConnector {
                 adminURL.getHost(), adminURL.getPort());
     }
 
-    /**
-     * WildFly derives the deployment type and the context root from the name of the deployment.
-     */
+    /// WildFly derives the deployment type and the context root from the name of the deployment.
     static String deploymentName(String application) {
         return application.endsWith(ARCHIVE_SUFFIX) ? application : application + ARCHIVE_SUFFIX;
     }

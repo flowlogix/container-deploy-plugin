@@ -77,13 +77,9 @@ abstract class CommonDevMojo extends AbstractMojo {
      * Artifact ID of Maven Dependency Plugin.
      */
     public static final String MAVEN_DEPENDENCY_PLUGIN = "maven-dependency-plugin";
-    /**
-     * Group ID of the LiveReload helper application.
-     */
+    /// Group ID of the LiveReload helper application.
     static final String LIVERELOAD_GROUP_ID = "com.flowlogix.plugins";
-    /**
-     * Artifact ID of the LiveReload helper application.
-     */
+    /// Artifact ID of the LiveReload helper application.
     static final String LIVERELOAD_ARTIFACT_ID = "live-reload";
     private static final String ORG_CODEHAUS_MOJO = "org.codehaus.mojo";
     private static final String EXEC_MAVEN_PLUGIN = "exec-maven-plugin";
@@ -107,24 +103,15 @@ abstract class CommonDevMojo extends AbstractMojo {
     @Parameter(defaultValue = "${mojoExecution}", readonly = true)
     MojoExecution mojoExecution;
 
-    /**
-     * Type of the server: wildfly or openliberty. Payara and GlassFish need none, and can be named as well.
-     */
+    /** Type of the application server, one of those in the README. Payara and GlassFish need none. */
     @Parameter(property = "server.type")
     String serverType;
 
-    /**
-     * Administration URL to connect to the Server. Defaults to the one that the type of the server uses:
-     * http://localhost:4848 for Payara and GlassFish, http://localhost:9990 for WildFly,
-     * https://localhost:9443 for Open Liberty, which is its HTTPS port.
-     */
+    /** Administration URL to connect to the Server. Defaults to the one that the type of the server uses. */
     @Parameter(property = "server.adminUrl")
     String serverAminURL;
 
-    /**
-     * HTTP port where the application is deployed. Defaults to the one that the type of the server uses:
-     * 8080 for Payara, GlassFish and WildFly, 9080 for Open Liberty.
-     */
+    /** HTTP port where the application is deployed. Defaults to the one that the type of the server uses. */
     @Parameter(property = "server.httpPort")
     String serverHttpPort;
 
@@ -135,15 +122,11 @@ abstract class CommonDevMojo extends AbstractMojo {
     @Parameter(defaultValue = ServerFamily.ADMIN_USER, property = "server.adminUser")
     String adminUser;
 
-    /**
-     * Password of the administrator of the Open Liberty server, not used by other servers.
-     */
+    /** Password of the administrator of the Open Liberty server, not used by other servers. */
     @Parameter(defaultValue = ServerFamily.ADMIN_PASSWORD, property = "server.adminPassword")
     String adminPassword;
 
-    /**
-     * Seconds to wait for a WildFly server, or for an application on Open Liberty, to start.
-     */
+    /** Seconds to wait for a WildFly server, or for an application on Open Liberty, to start. */
     @Parameter(defaultValue = "120", property = "server.startTimeout")
     int startTimeout;
 
@@ -171,9 +154,7 @@ abstract class CommonDevMojo extends AbstractMojo {
     @Parameter(defaultValue = "false", property = "server.keepstate")
     boolean keepstate;
 
-    /**
-     * Skips the goal, for use in an execution that is bound to the build lifecycle.
-     */
+    /** Skips the goal, for use in an execution that is bound to the build lifecycle. */
     @Parameter(defaultValue = "false")
     boolean skip;
 
@@ -183,7 +164,7 @@ abstract class CommonDevMojo extends AbstractMojo {
     @Getter(value = AccessLevel.PACKAGE, lazy = true)
     private final ServerType type = ServerType.of(serverType);
     @Getter(value = AccessLevel.PACKAGE, lazy = true)
-    private final ServerConnector connector = getType().getConnectorFactory().apply(this);
+    private final ServerConnector connector = getType().connector(this);
     @Getter(value = AccessLevel.PACKAGE, lazy = true)
     private final String adminURL = StringUtils.defaultIfBlank(serverAminURL, getType().getFamily().adminUrl());
     @Getter(value = AccessLevel.PACKAGE, lazy = true)
@@ -319,15 +300,11 @@ abstract class CommonDevMojo extends AbstractMojo {
         }
     }
 
-    /**
-     * What the goal does, unless it is skipped.
-     */
+    /// What the goal does, unless it is skipped.
     protected abstract void run() throws MojoExecutionException, MojoFailureException;
 
-    /**
-     * Starts the server the way the project is configured to,
-     * then waits until it is ready if its start command does not.
-     */
+    /// Starts the server the way the project is configured to,
+    /// then waits until it is ready if its start command does not.
     boolean startAppServer() {
         if (!deployer.ping()) {
             if (callGenericMojo(ORG_CODEHAUS_MOJO, EXEC_MAVEN_PLUGIN, "exec",
@@ -342,11 +319,9 @@ abstract class CommonDevMojo extends AbstractMojo {
         return false;
     }
 
-    /**
-     * Executable that the project starts the server with.
-     *
-     * @return {@code null} when the project does not say how to start the server
-     */
+    /// Executable that the project starts the server with.
+    ///
+    /// @return `null` when the project does not say how to start the server
     @Nullable String startExecutable() {
         return startConfiguration().map(config -> config.getChild("executable")).map(Xpp3Dom::getValue).orElse(null);
     }
@@ -379,11 +354,9 @@ abstract class CommonDevMojo extends AbstractMojo {
         return started;
     }
 
-    /**
-     * Resolves the LiveReload helper application, for servers that cannot download it themselves.
-     *
-     * @param additionalRepositories URLs of repositories to look in besides those of the project
-     */
+    /// Resolves the LiveReload helper application, for servers that cannot download it themselves.
+    ///
+    /// @param additionalRepositories URLs of repositories to look in besides those of the project
     Path resolveLiveReloadHelper(String version, List<String> additionalRepositories)
             throws ArtifactResolutionException {
         // mirrors, proxies and credentials of the settings apply to the additional repositories too

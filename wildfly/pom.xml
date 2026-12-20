@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.flowlogix.plugins</groupId>
+        <artifactId>container-deploy-plugin-root</artifactId>
+        <version>x-SNAPSHOT</version>
+    </parent>
+
+    <name>Container Deploy Plugin WildFly dependencies</name>
+    <description>WildFly projects can add this to the dependencies of the plugin,
+        so that projects for other servers do not download it</description>
+    <artifactId>container-deploy-plugin-wildfly</artifactId>
+    <packaging>pom</packaging>
+
+    <dependencies>
+        <dependency>
+            <!-- WildFly management client, authenticates to a local server without credentials -->
+            <groupId>org.wildfly.core</groupId>
+            <artifactId>wildfly-controller-client</artifactId>
+            <version>34.0.1.Final</version>
+        </dependency>
+        <dependency>
+            <!-- WildFly deployment operations -->
+            <groupId>org.wildfly.plugins</groupId>
+            <artifactId>wildfly-plugin-tools</artifactId>
+            <version>2.2.1.Final</version>
+            <exclusions>
+                <!-- the management client is declared here, in a later version -->
+                <exclusion>
+                    <groupId>org.wildfly.core</groupId>
+                    <artifactId>wildfly-controller-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.wildfly.core</groupId>
+                    <artifactId>wildfly-protocol</artifactId>
+                </exclusion>
+                <!-- for provisioning servers, which is not done here -->
+                <exclusion>
+                    <groupId>org.jboss.galleon</groupId>
+                    <artifactId>galleon-api</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>dev.cyberstamp.maven.assembly.sbom</groupId>
+                    <artifactId>assembly-sbom-core</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>org.cyclonedx</groupId>
+                    <artifactId>cyclonedx-core-java</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+    </dependencies>
+</project>

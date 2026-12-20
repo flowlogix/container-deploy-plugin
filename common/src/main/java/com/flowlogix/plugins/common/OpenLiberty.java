@@ -18,27 +18,17 @@
  */
 package com.flowlogix.plugins.common;
 
-/**
- * What everything that configures an Open Liberty server for remote management agrees on.
- */
-public final class OpenLiberty {
-    /**
-     * Server that Liberty creates and starts when it is not given the name of one.
-     */
-    public static final String DEFAULT_SERVER = "defaultServer";
-    /**
-     * Directory that applications are deployed to by uploading them.
-     */
-    public static final String DROPINS = "${server.config.dir}/dropins";
-    /**
-     * Feature that manages the server remotely, an element of {@code featureManager}.
-     */
-    public static final String REST_CONNECTOR_FEATURE = "<feature>restConnector-2.0</feature>";
-    /**
-     * Lets the REST connector upload applications to {@link #DROPINS}, an element of {@code server}.
-     */
-    public static final String REMOTE_FILE_ACCESS =
-            "<remoteFileAccess><writeDir>" + DROPINS + "</writeDir></remoteFileAccess>";
+/// What everything that configures an Open Liberty server for remote management agrees on.
+@SuppressWarnings("checkstyle:InterfaceIsType")
+public sealed interface OpenLiberty permits OpenLiberty.NONE {
+    /** Server that Liberty creates and starts when it is not given the name of one. */
+    String DEFAULT_SERVER = "defaultServer";
+    /** Directory that applications are deployed to by uploading them. */
+    String DROPINS = "${server.config.dir}/dropins";
+    /** Feature that manages the server remotely, an element of {@code featureManager}. */
+    String REST_CONNECTOR_FEATURE = "<feature>restConnector-2.0</feature>";
+    /** Lets the REST connector upload applications to {@link #DROPINS}, an element of {@code server}. */
+    String REMOTE_FILE_ACCESS = "<remoteFileAccess><writeDir>" + DROPINS + "</writeDir></remoteFileAccess>";
 
-    private OpenLiberty() { }
+    final class NONE implements OpenLiberty { }
 }

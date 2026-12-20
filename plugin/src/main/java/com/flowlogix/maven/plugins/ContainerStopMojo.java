@@ -23,7 +23,6 @@ import org.apache.maven.plugins.annotations.Mojo;
 
 /**
  * Goal which stops the application server.
- * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "stop", requiresProject = false, threadSafe = true)
 public class ContainerStopMojo extends CommonDevMojo {

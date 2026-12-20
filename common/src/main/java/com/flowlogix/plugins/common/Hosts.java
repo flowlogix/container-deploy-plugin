@@ -21,24 +21,19 @@ package com.flowlogix.plugins.common;
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 
-/**
- * Tells where a server is from the name of its host.
- */
-public final class Hosts {
-    private Hosts() {
-    }
-
-    /**
-     * A server on this machine made its certificate itself, which is the reason to ask.
-     *
-     * @param host name or address of the host
-     * @return whether the host is this machine, {@code false} for a host that is not known
-     */
-    public static boolean isLoopback(String host) {
+/// Tells where a server is from the name of its host.
+public sealed interface Hosts permits Hosts.NONE {
+    /// A server on this machine made its certificate itself, which is the reason to ask.
+    ///
+    /// @param host name or address of the host
+    /// @return whether the host is this machine, `false` for a host that is not known
+    static boolean isLoopback(String host) {
         try {
             return InetAddress.getByName(host).isLoopbackAddress();
         } catch (UnknownHostException e) {
             return false;
         }
     }
+
+    final class NONE implements Hosts { }
 }

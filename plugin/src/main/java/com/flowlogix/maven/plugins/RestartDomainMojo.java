@@ -28,7 +28,6 @@ import java.time.Duration;
 
 /**
  * Goal which restarts the application server.
- * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "restart", requiresProject = false, threadSafe = true)
 public class RestartDomainMojo extends CommonDevMojo {

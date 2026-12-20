@@ -40,9 +40,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/**
- * Talks to a server that answers the way the REST connector of Open Liberty does.
- */
+/// Talks to a server that answers the way the REST connector of Open Liberty does.
 class OpenLibertyRestIT {
     private static final String MBEANS = "/IBMJMXConnectorREST/mbeans/";
     private static final String FILES = "/IBMJMXConnectorREST/file/";

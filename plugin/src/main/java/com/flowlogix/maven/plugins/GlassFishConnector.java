@@ -50,9 +50,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import static com.flowlogix.maven.plugins.DevModeMojo.FLOWLOGIX_LIVERELOAD_HELPER_APP_NAME;
 
-/**
- * Payara and GlassFish, through the REST interface of their administration commands.
- */
+/// Payara and GlassFish, through the REST interface of their administration commands.
 @RequiredArgsConstructor
 class GlassFishConnector implements ServerConnector {
     /**
@@ -119,10 +117,8 @@ class GlassFishConnector implements ServerConnector {
         return sendCommand("undeploy", Map.of(DEFAULT, application), responseCallback);
     }
 
-    /**
-     * Payara downloads the helper itself. GlassFish does not know how to,
-     * so there it is deployed from the local repository of this machine, where the server has to be too.
-     */
+    /// Payara downloads the helper itself. GlassFish does not know how to,
+    /// so there it is deployed from the local repository of this machine, where the server has to be too.
     @Override
     public CommandResult deployLiveReloadHelper(String version, List<String> additionalRepositories,
                                                 BiConsumer<String, CommandResponse> responseCallback) {

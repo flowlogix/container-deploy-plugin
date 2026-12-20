@@ -26,7 +26,6 @@ import org.apache.maven.plugins.annotations.ResolutionScope;
 
 /**
  * Goal which reloads the application on the server.
- * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "reload", requiresProject = false, threadSafe = true,
         requiresDependencyResolution = ResolutionScope.COMPILE_PLUS_RUNTIME,

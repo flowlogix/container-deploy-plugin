@@ -25,7 +25,6 @@ import org.apache.maven.plugins.annotations.Parameter;
 
 /**
  * Goal which undeploys application from the server.
- * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "undeploy", requiresProject = false, threadSafe = true)
 public class UndeployMojo extends CommonDevMojo {

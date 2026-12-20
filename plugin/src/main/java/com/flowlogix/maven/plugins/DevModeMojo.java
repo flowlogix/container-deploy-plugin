@@ -45,8 +45,7 @@ import static java.util.function.Predicate.not;
 
 /**
  * Goal which deploys application in dev mode, opens browser and monitors
- * src/main for changes. On change, recompiles and redeploys code if needed,
- * Works for Payara, GlassFish, WildFly and Open Liberty servers.
+ * src/main for changes. On change, recompiles and redeploys code if needed.
  */
 @Mojo(name = "dev", requiresProject = false, threadSafe = true,
         requiresDependencyResolution = ResolutionScope.TEST,

@@ -41,11 +41,9 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.Optional;
 
-/**
- * Management of an Open Liberty server through its {@code restConnector-2.0} feature,
- * which is what Liberty has in place of an administration port.
- * The server is the one to say where it is, so it does not have to be on this machine or in a known directory.
- */
+/// Management of an Open Liberty server through its `restConnector-2.0` feature,
+/// which is what Liberty has in place of an administration port.
+/// The server is the one to say where it is, so it does not have to be on this machine or in a known directory.
 public final class OpenLibertyRest implements Management {
     static final String CONNECTOR = "/IBMJMXConnectorREST";
     static final String DROPINS = OpenLiberty.DROPINS + "/";
@@ -78,13 +76,11 @@ public final class OpenLibertyRest implements Management {
                 .encodeToString("%s:%s".formatted(user, password).getBytes(StandardCharsets.UTF_8));
     }
 
-    /**
-     * Waits for the connector to become available, which takes a moment after the server starts
-     * or the feature is added to its configuration.
-     *
-     * @param timeout how long to wait for a connector that does not answer
-     * @throws IOException if the connector does not answer in time, or does not accept the administrator
-     */
+    /// Waits for the connector to become available, which takes a moment after the server starts
+    /// or the feature is added to its configuration.
+    ///
+    /// @param timeout how long to wait for a connector that does not answer
+    /// @throws IOException if the connector does not answer in time, or does not accept the administrator
     public static OpenLibertyRest connect(URI adminUrl, String user, String password, Duration timeout)
             throws IOException {
         var rest = new OpenLibertyRest(adminUrl, user, password);
@@ -95,11 +91,9 @@ public final class OpenLibertyRest implements Management {
         throw new IOException("no answer from its REST connector (%s)".formatted(problem.get()));
     }
 
-    /**
-     * Says why the connector is not available yet.
-     *
-     * @throws IOException if waiting does not help, which is when the server does not accept the administrator
-     */
+    /// Says why the connector is not available yet.
+    ///
+    /// @throws IOException if waiting does not help, which is when the server does not accept the administrator
     private Optional<String> problem() throws IOException {
         int status;
         try {
@@ -140,9 +134,7 @@ public final class OpenLibertyRest implements Management {
         check(send(request(file(DROPINS + dropin)).DELETE()), "remove " + dropin);
     }
 
-    /**
-     * The server does not tell the size of a file by itself, so the log is read to find out.
-     */
+    /// The server does not tell the size of a file by itself, so the log is read to find out.
     @Override
     public long logSize() throws IOException {
         return log(0).getBytes(StandardCharsets.UTF_8).length;
@@ -203,9 +195,7 @@ public final class OpenLibertyRest implements Management {
         }
     }
 
-    /**
-     * The server sends exceptions as serialized Java objects, which are only looked at here.
-     */
+    /// The server sends exceptions as serialized Java objects, which are only looked at here.
     private static boolean isNotFound(String body) {
         try {
             return new String(Base64.getDecoder().decode(json(body).getString("throwable")), StandardCharsets.ISO_8859_1)

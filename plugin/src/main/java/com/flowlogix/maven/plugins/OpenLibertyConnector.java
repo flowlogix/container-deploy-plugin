@@ -46,23 +46,19 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import static org.apache.commons.text.StringEscapeUtils.escapeXml10;
 
-/**
- * Open Liberty, through its REST connector, which is what Liberty has in place of an administration port.
- * <p>
- * The exploded web application is deployed from where it is, as a loose application,
- * which is uploaded to the drop-ins directory of the server. The server is asked where it is, and is never looked for.
- * <p>
- * A server has no management interface until it is configured to have one. The plugin does that
- * for a server that it starts, and leaves any other server alone, which then has to be configured by its owner.
- * The configuration also hands the control over application updates to the plugin, so that an application restarts
- * when the plugin says so instead of whenever Liberty notices a changed file.
- */
+/// Open Liberty, through its REST connector, which is what Liberty has in place of an administration port.
+///
+/// The exploded web application is deployed from where it is, as a loose application,
+/// which is uploaded to the drop-ins directory of the server. The server is asked where it is, and is never looked for.
+///
+/// A server has no management interface until it is configured to have one. The plugin does that
+/// for a server that it starts, and leaves any other server alone, which then has to be configured by its owner.
+/// The configuration also hands the control over application updates to the plugin, so that an application restarts
+/// when the plugin says so instead of whenever Liberty notices a changed file.
 class OpenLibertyConnector implements ServerConnector {
     static final String DEV_MODE_CONFIG = "configDropins/overrides/flowlogix-dev-mode.xml";
-    /**
-     * What the managed container of Arquillian connects with,
-     * which only works for a server in a directory that Arquillian is told about.
-     */
+    /// What the managed container of Arquillian connects with,
+    /// which only works for a server in a directory that Arquillian is told about.
     static final String ARQUILLIAN_FEATURE = """
                 <featureManager>
                     <feature>localConnector-1.0</feature>
@@ -81,39 +77,27 @@ class OpenLibertyConnector implements ServerConnector {
     // application manager errors, for example CWWKZ0004E: An exception occurred while starting the application
     private static final Pattern APPLICATION_ERROR = Pattern.compile("\\bCWWKZ\\d{4}E\\b");
 
-    /**
-     * What the connector needs from the management interface of a running server.
-     */
+    /// What the connector needs from the management interface of a running server.
     interface Management extends AutoCloseable {
-        /**
-         * Reads the state of an application.
-         *
-         * @return {@code null} if the server does not know the application
-         */
+        /// Reads the state of an application.
+        ///
+        /// @return `null` if the server does not know the application
         @Nullable String state(String application) throws IOException;
 
-        /**
-         * Starts or stops an application, without waiting for it.
-         *
-         * @param operation {@code start} or {@code stop}
-         */
+        /// Starts or stops an application, without waiting for it.
+        ///
+        /// @param operation `start` or `stop`
         void invoke(String application, String operation) throws IOException;
 
-        /**
-         * Puts a file into the drop-ins directory of the server, which deploys it.
-         */
+        /// Puts a file into the drop-ins directory of the server, which deploys it.
         void upload(String dropin, byte[] content) throws IOException;
 
-        /**
-         * Removes a file from the drop-ins directory of the server, which undeploys it. Not an error if it is not there.
-         */
+        /// Removes a file from the drop-ins directory of the server, which undeploys it. Not an error if it is not there.
         void delete(String dropin) throws IOException;
 
         long logSize() throws IOException;
 
-        /**
-         * Reads the log of the server from a position in it.
-         */
+        /// Reads the log of the server from a position in it.
         String log(long position) throws IOException;
 
         ServerLocations locations() throws IOException;
@@ -155,10 +139,8 @@ class OpenLibertyConnector implements ServerConnector {
         }
     }
 
-    /**
-     * Gives the server that the plugin started a management interface, if it does not have one.
-     * Liberty applies the configuration to the running server.
-     */
+    /// Gives the server that the plugin started a management interface, if it does not have one.
+    /// Liberty applies the configuration to the running server.
     @Override
     public void serverStarted() {
         if (manageable()) {
@@ -262,9 +244,7 @@ class OpenLibertyConnector implements ServerConnector {
                 remove(management, LiveReloadProtocol.CONTEXT_ROOT, LiveReloadProtocol.CONTEXT_ROOT + ARCHIVE_SUFFIX));
     }
 
-    /**
-     * Liberty cannot restart itself, so the server is stopped and started the way the project is configured to.
-     */
+    /// Liberty cannot restart itself, so the server is stopped and started the way the project is configured to.
     @Override
     public CommandResult restart(BiConsumer<String, CommandResponse> responseCallback) {
         if (!ping()) {
@@ -275,9 +255,7 @@ class OpenLibertyConnector implements ServerConnector {
                 mojo.stopAppServer() && mojo.startAppServer() ? null : "Failed to restart Open Liberty");
     }
 
-    /**
-     * The running server says where it is, so this is right for any server, not only one that the build unpacked.
-     */
+    /// The running server says where it is, so this is right for any server, not only one that the build unpacked.
     @Override
     public @Nullable ServerLocations locations() {
         if (!ping()) {
@@ -325,10 +303,8 @@ class OpenLibertyConnector implements ServerConnector {
                 "Application %s was not removed".formatted(application));
     }
 
-    /**
-     * An application that fails to start goes back to its initial state, which is where one that is about to start is too.
-     * The server log tells them apart at once. If it cannot be read, an application that does not start in a while is failed.
-     */
+    /// An application that fails to start goes back to its initial state, which is where one that is about to start is too.
+    /// The server log tells them apart at once. If it cannot be read, an application that does not start in a while is failed.
     private void awaitStarted(Management management, String application, long logPosition) throws IOException {
         long started = System.nanoTime();
         await(mojo.getStartTimeout(), () -> {
@@ -363,12 +339,10 @@ class OpenLibertyConnector implements ServerConnector {
         }
     }
 
-    /**
-     * Directory of the server that a start command is for, which is {@code <installation>/usr/servers/<name>}
-     * when the command is {@code <installation>/bin/server start <name>}.
-     *
-     * @return empty when the command is not the one of Liberty, or the server does not exist
-     */
+    /// Directory of the server that a start command is for, which is `<installation>/usr/servers/<name>`
+    /// when the command is `<installation>/bin/server start <name>`.
+    ///
+    /// @return empty when the command is not the one of Liberty, or the server does not exist
     static Optional<Path> serverDirectory(@Nullable String executable, List<String> arguments) {
         return Optional.ofNullable(executable)
                 .map(command -> Path.of(command).toAbsolutePath().getParent())
@@ -378,11 +352,9 @@ class OpenLibertyConnector implements ServerConnector {
                 .filter(Files::isDirectory);
     }
 
-    /**
-     * Configuration that gives a server its management interface.
-     *
-     * @param additions what only a server that this plugin started is given
-     */
+    /// Configuration that gives a server its management interface.
+    ///
+    /// @param additions what only a server that this plugin started is given
     static String managementConfig(String user, String password, String additions) {
         return """
                 <?xml version="1.0" encoding="UTF-8"?>
@@ -404,11 +376,9 @@ class OpenLibertyConnector implements ServerConnector {
                         OpenLiberty.REMOTE_FILE_ACCESS, additions);
     }
 
-    /**
-     * Liberty generates passwords for its keys into {@code server.env} when it creates a server,
-     * which is too late for the start that created it, so that start has neither HTTPS nor logins.
-     * Repeating them in the configuration gives both to the server while it is running.
-     */
+    /// Liberty generates passwords for its keys into `server.env` when it creates a server,
+    /// which is too late for the start that created it, so that start has neither HTTPS nor logins.
+    /// Repeating them in the configuration gives both to the server while it is running.
     static String generatedPasswords(Path serverDirectory) throws IOException {
         Path environment = serverDirectory.resolve("server.env");
         if (!Files.exists(environment)) {
