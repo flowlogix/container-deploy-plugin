@@ -21,7 +21,7 @@ package com.flowlogix.maven.plugins;
 import org.apache.maven.plugins.annotations.Mojo;
 
 /**
- * Goal which reloads the application on the server.
+ * Goal which shows where the application, the server and its log are.
  * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "info", requiresProject = false, threadSafe = true)

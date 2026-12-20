@@ -24,6 +24,7 @@ import com.flowlogix.plugins.common.LiveReloadProtocol;
 import com.flowlogix.plugins.common.OpenLiberty;
 import lombok.SneakyThrows;
 import org.apache.commons.lang3.Strings;
+import org.apache.commons.lang3.function.FailableBooleanSupplier;
 import org.eclipse.aether.resolution.ArtifactResolutionException;
 import org.jspecify.annotations.Nullable;
 import java.io.IOException;
@@ -68,12 +69,12 @@ class OpenLibertyConnector implements ServerConnector {
                 </featureManager>
             """;
     static final String LOOSE_APPLICATION_SUFFIX = ".war.xml";
-    static final String ARCHIVE_SUFFIX = ".war";
     static final String STATE_STARTED = "STARTED";
     static final String STATE_STARTING = "STARTING";
     static final String STATE_STOPPING = "STOPPING";
     private static final String DEPLOY = "deploy";
     private static final Duration PING_TIMEOUT = Duration.ofSeconds(2);
+    private static final HttpClient PING_CLIENT = HttpClient.newBuilder().connectTimeout(PING_TIMEOUT).build();
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
     private static final Duration STOP_TIMEOUT = Duration.ofSeconds(30);
     private static final Duration START_GRACE_PERIOD = Duration.ofSeconds(5);
@@ -146,9 +147,8 @@ class OpenLibertyConnector implements ServerConnector {
     @SneakyThrows(InterruptedException.class)
     public boolean ping() {
         try {
-            HttpClient.newBuilder().connectTimeout(PING_TIMEOUT).build().send(HttpRequest.newBuilder()
-                    .uri(URI.create(mojo.getBaseURL())).timeout(PING_TIMEOUT).GET().build(),
-                    HttpResponse.BodyHandlers.discarding());
+            PING_CLIENT.send(HttpRequest.newBuilder().uri(URI.create(mojo.getBaseURL())).timeout(PING_TIMEOUT)
+                    .GET().build(), HttpResponse.BodyHandlers.discarding());
             return true;
         } catch (IOException e) {
             return false;
@@ -161,27 +161,33 @@ class OpenLibertyConnector implements ServerConnector {
      */
     @Override
     public void serverStarted() {
+        if (manageable()) {
+            return;
+        }
+        Optional<Path> serverDirectory = startedServerDirectory.get();
+        if (serverDirectory.isEmpty()) {
+            mojo.getLog().warn(notConfigured("the directory of the server that was started is not known"));
+            return;
+        }
         try {
-            try (var management = managementFactory.connect(Duration.ZERO)) {
-                return;
-            } catch (IOException e) {
-                mojo.getLog().debug("Open Liberty management is not available yet: " + e.getMessage());
-            }
-            Optional<Path> serverDirectory = startedServerDirectory.get();
-            if (serverDirectory.isEmpty()) {
-                mojo.getLog().warn(notConfigured("the directory of the server that was started is not known"));
-                return;
-            }
             Path config = serverDirectory.get().resolve(DEV_MODE_CONFIG);
             Files.createDirectories(config.getParent());
             Files.writeString(config, managementConfig(mojo.adminUser, mojo.adminPassword,
                     ARQUILLIAN_FEATURE + generatedPasswords(serverDirectory.get())));
             mojo.getLog().info("Configured Open Liberty for dev mode: " + config);
-            try (var management = managementFactory.connect(mojo.getStartTimeout())) {
-                mojo.getLog().debug("Open Liberty management is available");
-            }
+            managementFactory.connect(mojo.getStartTimeout()).close();
         } catch (IOException e) {
             mojo.getLog().warn("Open Liberty management is not available: " + e.getMessage());
+        }
+    }
+
+    private boolean manageable() {
+        try {
+            managementFactory.connect(Duration.ZERO).close();
+            return true;
+        } catch (IOException e) {
+            mojo.getLog().debug("Open Liberty management is not available yet: " + e.getMessage());
+            return false;
         }
     }
 
@@ -265,12 +271,8 @@ class OpenLibertyConnector implements ServerConnector {
             responseCallback.accept("restart", null);
             return CommandResult.NO_CONNECTION;
         }
-        if (mojo.stopAppServer() && mojo.startAppServer()) {
-            responseCallback.accept("restart", new CommandResponse(STATUS_OK, ""));
-            return CommandResult.SUCCESS;
-        }
-        responseCallback.accept("restart", new CommandResponse(STATUS_FAILED, "Failed to restart Open Liberty"));
-        return CommandResult.ERROR;
+        return ServerConnector.report("restart", responseCallback,
+                mojo.stopAppServer() && mojo.startAppServer() ? null : "Failed to restart Open Liberty");
     }
 
     /**
@@ -296,24 +298,20 @@ class OpenLibertyConnector implements ServerConnector {
     private CommandResult execute(String command, BiConsumer<String, CommandResponse> responseCallback,
                                   ManagementAction action) {
         if (!ping()) {
-            responseCallback.accept(command, new CommandResponse(0, "Open Liberty is not running"));
-            return CommandResult.NO_CONNECTION;
+            return ServerConnector.noConnection(command, responseCallback, "Open Liberty is not running");
         }
         Management management;
         try {
             management = managementFactory.connect(CONNECT_TIMEOUT);
         } catch (IOException e) {
-            responseCallback.accept(command, new CommandResponse(STATUS_FAILED, notConfigured(e.getMessage())));
-            return CommandResult.ERROR;
+            return ServerConnector.report(command, responseCallback, notConfigured(e.getMessage()));
         }
         try (management) {
             action.run(management);
         } catch (IOException | ArtifactResolutionException e) {
-            responseCallback.accept(command, new CommandResponse(STATUS_FAILED, e.getMessage()));
-            return CommandResult.ERROR;
+            return ServerConnector.report(command, responseCallback, e.getMessage());
         }
-        responseCallback.accept(command, new CommandResponse(STATUS_OK, ""));
-        return CommandResult.SUCCESS;
+        return ServerConnector.report(command, responseCallback, null);
     }
 
     private String notConfigured(@Nullable String reason) {
@@ -358,7 +356,7 @@ class OpenLibertyConnector implements ServerConnector {
                 .filter(errors -> !errors.isEmpty());
     }
 
-    private static void await(Duration timeout, Condition<IOException> condition, String timeoutMessage)
+    private static void await(Duration timeout, FailableBooleanSupplier<IOException> condition, String timeoutMessage)
             throws IOException {
         if (!ServerConnector.await(timeout, condition)) {
             throw new IOException(timeoutMessage);

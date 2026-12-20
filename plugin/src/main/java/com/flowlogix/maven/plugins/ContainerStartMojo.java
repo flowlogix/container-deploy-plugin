@@ -22,7 +22,7 @@ import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.Mojo;
 
 /**
- * Goal which starts the application server, and waits until it is ready.
+ * Goal which starts the application server, and waits until it is ready if its start command does not.
  * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "start", requiresProject = false, threadSafe = true)

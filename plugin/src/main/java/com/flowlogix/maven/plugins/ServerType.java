@@ -23,6 +23,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.function.Function;
 
@@ -35,21 +36,14 @@ enum ServerType {
     /**
      * Payara and GlassFish, which are the same to the plugin, and need no server type.
      */
-    GLASSFISH(GlassFishConnector::new) {
+    GLASSFISH(ServerFamily.GLASSFISH, GlassFishConnector::new) {
         @Override
-        /**
-     * Defaults of a server that is started with its default configuration.
-     */
-    ServerFamily family() {
-        return ServerFamily.valueOf(name());
-    }
-
-    String displayName() {
+        String displayName() {
             return "Payara or GlassFish";
         }
     },
-    WILDFLY(WildFlyConnector::new),
-    OPENLIBERTY(OpenLibertyConnector::new) {
+    WILDFLY(ServerFamily.WILDFLY, WildFlyConnector::new),
+    OPENLIBERTY(ServerFamily.OPENLIBERTY, OpenLibertyConnector::new) {
         /**
          * Liberty is managed through its HTTPS port, and applications are reached without encryption like on other servers.
          */
@@ -59,22 +53,20 @@ enum ServerType {
         }
     };
 
+    /**
+     * What the {@code server.type} property names, with the defaults of a server in its default configuration.
+     */
+    private final ServerFamily family;
     private final Function<CommonDevMojo, ServerConnector> connectorFactory;
 
     /**
-     * Looks up a server type by its name, which the constants here share with {@link ServerFamily}.
+     * Looks up a server type by the value of the {@code server.type} property.
      *
      * @throws IllegalArgumentException if the server type is not supported
      */
     static ServerType of(@Nullable String name) {
-        return valueOf(ServerFamily.of(name).name());
-    }
-
-    /**
-     * Defaults of a server that is started with its default configuration.
-     */
-    ServerFamily family() {
-        return ServerFamily.valueOf(name());
+        ServerFamily family = ServerFamily.of(name);
+        return Arrays.stream(values()).filter(type -> type.family == family).findFirst().orElseThrow();
     }
 
     String displayName() {

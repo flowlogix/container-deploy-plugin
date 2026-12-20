@@ -60,6 +60,7 @@ class GlassFishConnector implements ServerConnector {
      */
     static final String DEFAULT = "DEFAULT";
     private static final int STATUS_NOT_FOUND = 404;
+    private static final HttpClient CLIENT = HttpClient.newHttpClient();
 
     public record AdminCommandResult(
             String message,
@@ -211,7 +212,6 @@ class GlassFishConnector implements ServerConnector {
         mojo.getLog().debug("Parameters: " + parameters);
         HttpResponse<String> response;
         try {
-            HttpClient client = HttpClient.newHttpClient();
             String formData = parameters.entrySet().stream()
                     .map(e -> URLEncoder.encode(e.getKey(), StandardCharsets.UTF_8) + "="
                             + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8))
@@ -223,7 +223,7 @@ class GlassFishConnector implements ServerConnector {
                     .POST(HttpRequest.BodyPublishers.ofString(formData))
                     .build();
 
-            response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            response = CLIENT.send(request, HttpResponse.BodyHandlers.ofString());
         } catch (IOException e) {
             responseCallback.accept(command, new CommandResponse(0, e.getMessage()));
             return e instanceof ConnectException ? CommandResult.NO_CONNECTION : CommandResult.ERROR;

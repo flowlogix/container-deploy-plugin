@@ -36,6 +36,7 @@ import org.wildfly.plugin.tools.server.ServerManager;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.logging.Level;
@@ -52,7 +53,6 @@ import static com.flowlogix.maven.plugins.DevModeMojo.FLOWLOGIX_LIVERELOAD_HELPE
  */
 @RequiredArgsConstructor
 class WildFlyConnector implements ServerConnector {
-    static final String ARCHIVE_SUFFIX = ".war";
     // version banners of the management client are of no interest in the build log,
     // references are kept because loggers are otherwise garbage collected together with their level
     private static final List<Logger> QUIET_LOGGERS = Stream.of(
@@ -72,6 +72,14 @@ class WildFlyConnector implements ServerConnector {
         } catch (IOException e) {
             return false;
         }
+    }
+
+    /**
+     * WildFly is started in the background, so its start command says nothing about when it is ready.
+     */
+    @Override
+    public boolean awaitStart(Duration timeout) {
+        return ServerConnector.await(timeout, this::ping);
     }
 
     @Override
@@ -119,11 +127,10 @@ class WildFlyConnector implements ServerConnector {
     public CommandResult restart(BiConsumer<String, CommandResponse> responseCallback) {
         try (var client = client()) {
             ModelNode response = client.execute(Operations.createOperation("reload"));
-            return report("restart", responseCallback, Operations.isSuccessfulOutcome(response)
+            return ServerConnector.report("restart", responseCallback, Operations.isSuccessfulOutcome(response)
                     ? null : Operations.getFailureDescription(response).asString());
         } catch (IOException e) {
-            responseCallback.accept("restart", new CommandResponse(0, e.getMessage()));
-            return CommandResult.NO_CONNECTION;
+            return ServerConnector.noConnection("restart", responseCallback, e.getMessage());
         }
     }
 
@@ -149,20 +156,13 @@ class WildFlyConnector implements ServerConnector {
                                   DeploymentAction action) {
         try (var client = client()) {
             DeploymentResult result = action.run(DeploymentManager.create(client));
-            return report(command, responseCallback, result.successful() ? null : result.getFailureMessage());
+            return ServerConnector.report(command, responseCallback,
+                    result.successful() ? null : result.getFailureMessage());
         } catch (IOException e) {
-            responseCallback.accept(command, new CommandResponse(0, e.getMessage()));
-            return CommandResult.NO_CONNECTION;
+            return ServerConnector.noConnection(command, responseCallback, e.getMessage());
         } catch (ArtifactResolutionException e) {
-            return report(command, responseCallback, e.getMessage());
+            return ServerConnector.report(command, responseCallback, e.getMessage());
         }
-    }
-
-    private static CommandResult report(String command, BiConsumer<String, CommandResponse> responseCallback,
-                                        @Nullable String failure) {
-        responseCallback.accept(command, new CommandResponse(failure == null ? STATUS_OK : STATUS_FAILED,
-                failure == null ? "" : failure));
-        return failure == null ? CommandResult.SUCCESS : CommandResult.ERROR;
     }
 
     private ModelControllerClient client() throws IOException {

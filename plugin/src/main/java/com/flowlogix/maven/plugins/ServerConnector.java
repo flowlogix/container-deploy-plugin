@@ -20,6 +20,7 @@ package com.flowlogix.maven.plugins;
 
 import com.flowlogix.maven.plugins.Deployer.CommandResponse;
 import com.flowlogix.maven.plugins.Deployer.CommandResult;
+import org.apache.commons.lang3.function.FailableBooleanSupplier;
 import org.awaitility.Awaitility;
 import org.awaitility.core.ConditionTimeoutException;
 import org.jspecify.annotations.Nullable;
@@ -43,6 +44,14 @@ interface ServerConnector {
      * Status code that is reported to the callback when the server rejects an operation.
      */
     int STATUS_FAILED = -1;
+    /**
+     * Status code that is reported to the callback when the server cannot be reached.
+     */
+    int STATUS_NO_CONNECTION = 0;
+    /**
+     * What a web application archive, and a deployment that is named after one, ends with.
+     */
+    String ARCHIVE_SUFFIX = ".war";
 
     /**
      * How often a server is asked for what it does not tell about by itself.
@@ -50,27 +59,40 @@ interface ServerConnector {
     Duration POLL_INTERVAL = Duration.ofMillis(250);
 
     /**
-     * Something that is true once the server is done with what it was asked to do.
-     *
-     * @param <E> what goes wrong when the server cannot be asked
-     */
-    interface Condition<E extends Exception> {
-        boolean test() throws E;
-    }
-
-    /**
      * Waits for a server that does not tell when it is done, which is the only place where anything is polled.
      *
+     * @param condition true once the server is done with what it was asked to do
      * @return whether the condition became true in time
      */
-    static <E extends Exception> boolean await(Duration timeout, Condition<E> condition) throws E {
+    static <E extends Exception> boolean await(Duration timeout, FailableBooleanSupplier<E> condition) throws E {
         try {
             Awaitility.await().pollInSameThread().pollDelay(Duration.ZERO).pollInterval(POLL_INTERVAL)
-                    .atMost(timeout).until(condition::test);
+                    .atMost(timeout).until(condition::getAsBoolean);
             return true;
         } catch (ConditionTimeoutException e) {
             return false;
         }
+    }
+
+    /**
+     * Reports the outcome of an operation that reached the server.
+     *
+     * @param failure what the server said went wrong, {@code null} if nothing did
+     */
+    static CommandResult report(String command, BiConsumer<String, CommandResponse> responseCallback,
+                                @Nullable String failure) {
+        responseCallback.accept(command, new CommandResponse(failure == null ? STATUS_OK : STATUS_FAILED,
+                failure == null ? "" : failure));
+        return failure == null ? CommandResult.SUCCESS : CommandResult.ERROR;
+    }
+
+    /**
+     * Reports an operation that did not reach the server.
+     */
+    static CommandResult noConnection(String command, BiConsumer<String, CommandResponse> responseCallback,
+                                      @Nullable String reason) {
+        responseCallback.accept(command, new CommandResponse(STATUS_NO_CONNECTION, reason));
+        return CommandResult.NO_CONNECTION;
     }
 
     /**
@@ -128,6 +150,15 @@ interface ServerConnector {
      * @return {@code null} if the server cannot be reached
      */
     @Nullable ServerLocations locations();
+
+    /**
+     * Waits for a server whose start command returns before the server is ready, which most do not.
+     *
+     * @return whether the server is ready
+     */
+    default boolean awaitStart(Duration timeout) {
+        return true;
+    }
 
     /**
      * Called after the plugin started the server, when it is {@link #ping() ready}.

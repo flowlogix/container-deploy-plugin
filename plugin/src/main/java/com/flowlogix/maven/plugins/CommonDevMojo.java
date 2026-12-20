@@ -142,7 +142,7 @@ abstract class CommonDevMojo extends AbstractMojo {
     String adminPassword;
 
     /**
-     * Seconds to wait for the server, or for an application on Open Liberty, to start.
+     * Seconds to wait for a WildFly server, or for an application on Open Liberty, to start.
      */
     @Parameter(defaultValue = "120", property = "server.startTimeout")
     int startTimeout;
@@ -185,10 +185,10 @@ abstract class CommonDevMojo extends AbstractMojo {
     @Getter(value = AccessLevel.PACKAGE, lazy = true)
     private final ServerConnector connector = getType().getConnectorFactory().apply(this);
     @Getter(value = AccessLevel.PACKAGE, lazy = true)
-    private final String adminURL = StringUtils.defaultIfBlank(serverAminURL, getType().family().adminUrl());
+    private final String adminURL = StringUtils.defaultIfBlank(serverAminURL, getType().getFamily().adminUrl());
     @Getter(value = AccessLevel.PACKAGE, lazy = true)
     private final String httpPort = StringUtils.defaultIfBlank(serverHttpPort,
-            String.valueOf(getType().family().getHttpPort()));
+            String.valueOf(getType().getFamily().getHttpPort()));
 
     @Getter(lazy = true)
     private final Path explodedWarDir = Paths.get(project.getBuild().getDirectory(), project.getBuild().getFinalName());
@@ -325,8 +325,8 @@ abstract class CommonDevMojo extends AbstractMojo {
     protected abstract void run() throws MojoExecutionException, MojoFailureException;
 
     /**
-     * Starts the server the way the project is configured to, then waits until it is ready,
-     * because not every server has a start command that does.
+     * Starts the server the way the project is configured to,
+     * then waits until it is ready if its start command does not.
      */
     boolean startAppServer() {
         if (!deployer.ping()) {
@@ -372,7 +372,7 @@ abstract class CommonDevMojo extends AbstractMojo {
     }
 
     private boolean awaitServer() {
-        boolean started = ServerConnector.await(getStartTimeout(), deployer::ping);
+        boolean started = getConnector().awaitStart(getStartTimeout());
         if (!started) {
             getLog().error("%s did not start in %d seconds".formatted(getType().displayName(), startTimeout));
         }

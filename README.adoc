@@ -120,7 +120,8 @@ Keep the dependencies in the application.
 
 Without the parent POMs, the plugin expects these executions in the project: `unpack-server` of `maven-dependency-plugin`,
 which extracts the server, and `start-domain` and `stop-domain` of `exec-maven-plugin`, which start and stop it.
-The plugin waits until the server responds after `start-domain`, so the start command does not have to.
+On WildFly, the plugin waits until the server responds after `start-domain`, so the start command can leave it starting in the background.
+On other servers the start command has to return when the server is ready, which theirs do.
 
 == Usage
 
@@ -175,7 +176,7 @@ The plugin can be configured with the following parameters:
 | `server.adminPassword`
 
 | `startTimeout`
-| Seconds to wait for the server, or for an application on Open Liberty, to start
+| Seconds to wait for a WildFly server, or for an application on Open Liberty, to start
 | `120`
 | `server.startTimeout`
 
