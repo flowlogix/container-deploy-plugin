@@ -50,7 +50,6 @@
             <!-- trusts the self-signed certificate of an Open Liberty server on this machine -->
             <groupId>io.github.hakky54</groupId>
             <artifactId>ayza</artifactId>
-            <version>10.1.2</version>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>

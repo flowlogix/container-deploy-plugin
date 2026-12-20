@@ -39,7 +39,8 @@ enum ServerType {
         }
     },
     // a lambda, because a constructor reference loads the class, which needs dependencies that only WildFly projects have
-    WILDFLY(ServerFamily.WILDFLY, WildFlyConnector::new),
+    @SuppressWarnings("Convert2MethodRef")
+    WILDFLY(ServerFamily.WILDFLY, mojo -> new WildFlyConnector(mojo)),
     OPENLIBERTY(ServerFamily.OPENLIBERTY, OpenLibertyConnector::new) {
         /// Liberty is managed through its HTTPS port, and applications are reached without encryption like on other servers.
         @Override
