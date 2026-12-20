@@ -8,7 +8,7 @@
     <version>x-SNAPSHOT</version>
 
     <name>Jakarta EE Container Deploy Plugin Root</name>
-    <description>No-boilerplate dev mode: server:dev deploys, recompiles, redeploys and live-reloads on Payara and GlassFish Server</description>
+    <description>No-boilerplate dev mode: server:dev deploys, recompiles, redeploys and live-reloads on Payara, GlassFish, WildFly and Open Liberty</description>
 
     <parent>
         <groupId>com.flowlogix</groupId>

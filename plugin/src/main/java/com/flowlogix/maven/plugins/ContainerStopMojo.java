@@ -23,14 +23,13 @@ import org.apache.maven.plugins.annotations.Mojo;
 
 /**
  * Goal which stops the application server.
- * Works for both Payara and GlassFish servers.
+ * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "stop", requiresProject = false, threadSafe = true)
 public class ContainerStopMojo extends CommonDevMojo {
     @Override
-    public void execute() throws MojoFailureException {
-        if (!callGenericMojo("org.codehaus.mojo", "exec-maven-plugin", "exec",
-                "stop-domain", project, session, pluginManager, this::addSkipConfiguration)) {
+    protected void run() throws MojoFailureException {
+        if (!stopAppServer()) {
             throw new MojoFailureException("Failed to stop container domain");
         }
         getLog().info("Application Server Stopped.");

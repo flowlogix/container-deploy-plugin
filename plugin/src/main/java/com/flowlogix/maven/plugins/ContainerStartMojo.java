@@ -22,13 +22,13 @@ import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.Mojo;
 
 /**
- * Goal which starts the application server.
- * Works for both Payara and GlassFish servers.
+ * Goal which starts the application server, and waits until it is ready if its start command does not.
+ * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "start", requiresProject = false, threadSafe = true)
 public class ContainerStartMojo extends CommonDevMojo {
     @Override
-    public void execute() throws MojoFailureException {
+    protected void run() throws MojoFailureException {
         if (!startAppServer()) {
             throw new MojoFailureException("Failed to start container domain");
         }

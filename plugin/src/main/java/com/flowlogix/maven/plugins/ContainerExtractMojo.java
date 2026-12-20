@@ -27,7 +27,7 @@ import org.apache.maven.plugins.annotations.Mojo;
 @Mojo(name = "extract", requiresProject = false, threadSafe = true)
 public class ContainerExtractMojo extends CommonDevMojo {
     @Override
-    public void execute() throws MojoFailureException {
+    protected void run() throws MojoFailureException {
         if (!extractAppServer()) {
             throw new MojoFailureException("Failed to extract container");
         }

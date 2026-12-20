@@ -22,17 +22,18 @@ import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.ResolutionScope;
 
 /**
- * Goal which reloads the application on the server.
- * Works for both Payara and GlassFish servers.
+ * Goal which watches src/main for changes like dev mode does, recompiling and reloading the application,
+ * without deploying it or opening the browser first.
+ * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "watch", requiresProject = false, threadSafe = true,
         requiresDependencyResolution = ResolutionScope.TEST,
         requiresDependencyCollection = ResolutionScope.COMPILE_PLUS_RUNTIME)
 public class WatchMojo extends DevModeMojo {
     @Override
-    public void execute() {
+    protected void run() {
         openBrowser = false;
         deploy = false;
-        super.execute();
+        super.run();
     }
 }

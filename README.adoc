@@ -1,6 +1,6 @@
 = Container Deploy Plugin: No-Boilerplate Dev Mode for Jakarta EE
 
-`server:dev` deploys to Payara or GlassFish, then reloads the browser as you change the code. When the code changes, it also recompiles, reloads the application and runs your tests. +
+`server:dev` deploys to Payara, GlassFish, WildFly or Open Liberty, then reloads the browser as you change the code. When the code changes, it also recompiles, reloads the application and runs your tests. +
 No server scripts or deployment configuration to write. Also includes deploy utilities. +
 Includes Live Reload for Jakarta Faces applications. +
 Part of Flow Logix: No-Boilerplate Java. Full guide: https://docs.flowlogix.com/dev-mode[Dev Mode on docs.flowlogix.com^]
@@ -23,7 +23,7 @@ mvnd server:dev
 
 This will:
 
-. Start the Payara/GlassFish server if it's not already running. The plugin automatically unpacks the server distribution and starts the domain.
+. Start the server if it's not already running. The plugin automatically unpacks the server distribution and starts it.
 . Build and deploy your application in an exploded WAR format.
 . Open your application in your default web browser.
 . Watch for file changes in the `src/main` directory.
@@ -55,8 +55,73 @@ The plugin also provides the following goals for more granular control:
 * `server:info`: Displays server and application information.
 * `server:reload`: Manually reloads the application on the server.
 * `server:watch`: Monitors for changes and reloads, without opening the browser or initial deployment.
-* `server:deps`: Cleans and copies project dependencies to the server's `lib/warlibs` directory.
-* `server:clean`: Removes all dependencies from the server's `lib/warlibs` directory.
+* `server:deps`: Cleans and copies project dependencies to the server's `lib/warlibs` directory (Payara and GlassFish only).
+* `server:clean`: Undeploys the LiveReload helper, and removes all dependencies from the server's `lib/warlibs` directory.
+
+== Supported Servers
+
+The `server.type` property selects the server. Payara and GlassFish need none.
+The `wildfly-pom` and `openliberty-pom` parent POMs from https://github.com/flowlogix/base-pom[Flow Logix base-pom^]
+set it, together with everything else the plugin needs.
+
+|===
+| `server.type` | Server | How the plugin talks to it | Administration URL | HTTP port
+
+| not set, `payara` or `glassfish`
+| Payara, GlassFish
+| Administration REST interface
+| `http://localhost:4848`
+| `8080`
+
+| `wildfly`
+| WildFly
+| Management interface, authenticated as a local user
+| `http://localhost:9990`
+| `8080`
+
+| `openliberty`
+| Open Liberty
+| REST connector
+| `https://localhost:9443`
+| `9080`
+|===
+
+All goals work the same way on every server, with these differences:
+
+* **WildFly**: the plugin authenticates the way `jboss-cli` does on the same machine, so no management user is needed.
+The application is deployed in place as an unmanaged, exploded deployment.
+* **Open Liberty**: the plugin talks to the REST connector of the server, as `server.adminUser` with `server.adminPassword`.
+The application is deployed in place as a loose application, which is a path on disk, so `server:dev` and `server:deploy` need the server to be on the same machine as the build. That is the same on the other servers, which deploy the exploded directory in place too.
+It does not limit integration tests: with `-Pserver-docker` and `-Pserver-remote`, Arquillian uploads the application to the server.
+A server that `server:start` started is configured by the plugin, in `configDropins/overrides/flowlogix-dev-mode.xml`.
+Any other server needs this in its configuration:
++
+[source,xml]
+----
+<server>
+    <featureManager>
+        <feature>restConnector-2.0</feature>
+    </featureManager>
+    <basicRegistry id="basic">
+        <user name="admin" password="admin"/>
+    </basicRegistry>
+    <administrator-role>
+        <user>admin</user>
+    </administrator-role>
+    <remoteFileAccess>
+        <writeDir>${server.config.dir}/dropins</writeDir>
+    </remoteFileAccess>
+    <applicationMonitor updateTrigger="mbean"/>
+</server>
+----
+Arquillian needs the same configuration. The file is safe to delete.
+* **WildFly and Open Liberty** have no shared library directory for web applications, so `server:deps` is not supported.
+Keep the dependencies in the application.
+
+Without the parent POMs, the plugin expects these executions in the project: `unpack-server` of `maven-dependency-plugin`,
+which extracts the server, and `start-domain` and `stop-domain` of `exec-maven-plugin`, which start and stop it.
+On WildFly, the plugin waits until the server responds after `start-domain`, so the start command can leave it starting in the background.
+On other servers the start command has to return when the server is ready, which theirs do.
 
 == Usage
 
@@ -85,33 +150,58 @@ The plugin can be configured with the following parameters:
 |===
 | Parameter | Description | Default Value | Property
 
+| `serverType`
+| Type of the server: `wildfly` or `openliberty`. Payara and GlassFish need none
+|
+| `server.type`
+
 | `serverAminURL`
 | Administration URL to connect to the Server
-| `http://localhost:4848`
+| Depends on the server type, `http://localhost:4848` for Payara
 | `server.adminUrl`
 
 | `serverHttpPort`
 | HTTP port where the application is deployed
-| `8080`
+| Depends on the server type, `8080` for Payara
 | `server.httpPort`
 
+| `adminUser`
+| Administrator of the server (Open Liberty only)
+| `admin`
+| `server.adminUser`
+
+| `adminPassword`
+| Password of the administrator (Open Liberty only)
+| `admin`
+| `server.adminPassword`
+
+| `startTimeout`
+| Seconds to wait for a WildFly server, or for an application on Open Liberty, to start
+| `120`
+| `server.startTimeout`
+
+| `skip`
+| Skips the goal, for when it is bound to the build lifecycle. Set in the plugin configuration only.
+| `false`
+|
+
 | `force`
-| Force deployment even if the server says the application is already deployed
+| Force deployment even if the server says the application is already deployed (Payara and GlassFish only)
 | `false`
 | `server.force`
 
 | `warlibs`
-| Whether to include libraries from server's `lib/warlibs` directory
+| Whether to include libraries from server's `lib/warlibs` directory (Payara and GlassFish only)
 | `true`
 | `server.warlibs`
 
 | `availabilityenabled`
-| Whether to enable availability on the deployed application
+| Whether to enable availability on the deployed application (Payara and GlassFish only)
 | `true`
 | `server.availabilityenabled`
 
 | `keepstate`
-| Whether to keep the state of the application on redeploy (secondary option to availabilityenabled)
+| Whether to keep the state of the application on redeploy (secondary option to availabilityenabled, Payara and GlassFish only)
 | `false`
 | `server.keepstate`
 

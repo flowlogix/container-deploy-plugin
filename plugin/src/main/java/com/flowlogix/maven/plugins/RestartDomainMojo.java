@@ -19,40 +19,36 @@
 package com.flowlogix.maven.plugins;
 
 import com.flowlogix.maven.plugins.Deployer.CommandResult;
-import lombok.SneakyThrows;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.Mojo;
-import java.util.Map;
-import java.util.stream.IntStream;
+import org.awaitility.Awaitility;
+import org.awaitility.Durations;
+import org.awaitility.core.ConditionTimeoutException;
+import java.time.Duration;
 
 /**
  * Goal which restarts the application server.
- * Works for both Payara and GlassFish servers.
+ * Works for Payara, GlassFish, WildFly and Open Liberty servers.
  */
 @Mojo(name = "restart", requiresProject = false, threadSafe = true)
 public class RestartDomainMojo extends CommonDevMojo {
+    private static final Duration RESTART_TIMEOUT = Duration.ofSeconds(30);
+
     @Override
-    public void execute() throws MojoFailureException {
-        if (!deployer.pingServer()) {
+    protected void run() throws MojoFailureException {
+        if (!deployer.ping()) {
             throw new MojoFailureException("Server is not running.");
         }
-        if (deployer.sendCommand("restart-domain", Map.of(),
-                deployer::printResponse) == CommandResult.ERROR) {
+        if (deployer.restart(deployer::printResponse) == CommandResult.ERROR) {
             throw new MojoFailureException("Restart failed, see log for details.");
         }
-        @SuppressWarnings("checkstyle:MagicNumber")
-        boolean serverStarted = IntStream.range(0, 30).anyMatch(this::ping);
-        if (serverStarted) {
+        try {
+            // the first second is for the server to go down, or the one that is about to would answer
+            Awaitility.await().pollInSameThread().pollDelay(Durations.ONE_SECOND).pollInterval(Durations.ONE_SECOND)
+                    .atMost(RESTART_TIMEOUT).until(deployer::ping);
             getLog().info("Application Server restarted.");
-        } else {
-            getLog().warn("Application Server restart timed out after 30 seconds.");
+        } catch (ConditionTimeoutException e) {
+            getLog().warn("Application Server restart timed out after %d seconds.".formatted(RESTART_TIMEOUT.toSeconds()));
         }
-    }
-
-    @SneakyThrows(InterruptedException.class)
-    @SuppressWarnings("checkstyle:MagicNumber")
-    private boolean ping(int attempt) {
-        Thread.sleep(1000);
-        return deployer.pingServer();
     }
 }
